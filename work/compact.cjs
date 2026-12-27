@@ -8,6 +8,7 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
   for(const [width,height] of [[320,568],[667,375],[844,390]]){
    const p=await b.newPage({viewport:{width,height},reducedMotion:'reduce'})
    p.setDefaultTimeout(4000)
+   await p.route('https://tile.openstreetmap.org/**',r=>r.abort())
    p.on('pageerror',e=>failures.push([width,e.message]))
    const check=async selectors=>{
     const issues=await p.evaluate(selectors=>{

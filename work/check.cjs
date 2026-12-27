@@ -8,6 +8,7 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
   const p=await b.newPage({viewport:{width,height},reducedMotion:'reduce'})
   const errors=[],requests=[]
   p.setDefaultTimeout(4000)
+  await p.route('https://tile.openstreetmap.org/**',r=>r.abort())
   p.on('pageerror',e=>errors.push(e.message))
   p.on('request',r=>{if(r.url().includes('/api/'))requests.push(r.url())})
   const click=s=>p.locator(s).click()
@@ -83,6 +84,7 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
  }
  const p=await b.newPage({viewport:{width:375,height:812}})
  p.setDefaultTimeout(4000)
+ await p.route('https://tile.openstreetmap.org/**',r=>r.abort())
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  await p.route('**/api/replay?*',r=>r.fulfill({status:503,body:'test'}),{times:1})
