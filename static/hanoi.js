@@ -10,6 +10,7 @@ let lineKey='',features,locationPin
 const shortNames=['Minh Khai','Mạc Thị Bưởi','Bạch Mai','Bà Triệu','Hàng Chuối','Đại Cồ Việt']
 const streetIndex=new Map()
 function center(){
+ if(planner.active)return planner.fit()
  if(!map.getSize().x){map.setView([21.005,105.845],13);return}
  const points=cfg.locations.map(p=>[+p.vi_do,+p.kinh_do])
  if(!mobile.matches){
@@ -76,6 +77,12 @@ function paint(){
 function spread(){
  if(!markers.length)return
  $('map').classList.toggle('far',map.getZoom()<14)
+ const view=map.getBounds()
+ map.eachLayer(layer=>{
+  if(!(layer instanceof L.Marker))return
+  const target=layer.getElement()
+  if(target.matches('.record,.past-pin'))target.hidden=!view.contains(layer.getLatLng())
+ })
  const placed=[]
  for(const i of [0,1,2,3,4,5]){
   const m=markers[i],pt=map.latLngToContainerPoint(m.marker.getLatLng())
@@ -91,7 +98,7 @@ function spread(){
 }
 map.on('moveend resize',()=>{
  spread();paint()
- message('area',L.latLngBounds(bounds).contains(map.getCenter())?'':'Khu vực này chưa có điểm theo dõi ngập.')
+ message('area',planner.active||L.latLngBounds(bounds).contains(map.getCenter())?'':'Khu vực này chưa có điểm theo dõi ngập.')
 })
 async function background(){
  message('base')
@@ -102,18 +109,86 @@ async function background(){
    const pts=g.type==='Polygon'?g.coordinates[0]:g.coordinates
    const rank=k==='park'?0:k==='water'?1:k==='building'?2:/primary|secondary|trunk|motorway/.test(k)?5:/tertiary|residential|unclassified/.test(k)?4:3
    if(n&&rank>=3&&!streetIndex.has(n))streetIndex.set(n,pts[Math.floor(pts.length/2)])
-   return {k,n,rank,pts,polygon:g.type==='Polygon'}
+   return {k,n,rank,pts,polygon:g.type==='Polygon',line:g.type==='LineString'}
   }).sort((a,b)=>a.rank-b.rank)
   paint()
  }catch{message('base','Thiếu nền bản đồ. Điểm và tuyến vẫn hiển thị.',background)}
 }
-$('search').onsubmit=e=>{
+const missing='Nguồn không nêu'
+const noHistory='Không có dữ liệu không có nghĩa là đường không ngập.'
+const roadName=s=>s.replace(/^(Phố|Đường) /,'')
+const displayDate=s=>s.split('-').reverse().join('/')
+const approximate='Vị trí gần đúng theo tên đường'
+const pastLayer=L.layerGroup()
+// Tên đường có ở nhiều nơi: chỉ đặt điểm khi bản tin nêu mốc nhận ra được. Số là thứ tự nơi trong duong.json.
+const placed={'Bà Triệu':0,'Giải Phóng':0,'Huỳnh Thúc Kháng':0,'Lê Lợi':0,'Lạc Long Quân':0,'Nguyễn Khuyến':1,'Nguyễn Trãi':0,'Phan Bội Châu':0,'Thành Công':0,'Tây Sơn':0,'Tô Hiệu':0,'Đinh Tiên Hoàng':0}
+const placeOf=(name,places)=>places.length===1?places[0]:places[placed[name]]
+let cityRequest
+function cityRoads(){
+ return cityRequest??=get('/static/duong.json',{signal:AbortSignal.timeout(10000)}).catch(e=>{cityRequest=null;throw e})
+}
+let roadRequest
+function roadHistory(){
+ return roadRequest??=get('/api/history?summary=true',{signal:AbortSignal.timeout(10000)}).catch(e=>{roadRequest=null;throw e})
+}
+const reportDays=r=>r.count+' lần ghi nhận ngập (theo ngày), gần nhất '+displayDate(r.latest)
+$('search').onsubmit=async e=>{
  e.preventDefault()
- const q=norm($('street').value)
- const name=[...streetIndex.keys()].find(n=>q&&norm(n).includes(q))
- if(!name){message('find','Chỉ tìm được đường trong khu Bách Khoa, Hai Bà Trưng.',()=>message('find'));return}
- message('find');map.setView(pos(streetIndex.get(name)),16)
- $('street').value=name
+ const input=$('street'),q=norm(input.value)
+ if(!q)return
+ const same=n=>norm(n)===q||norm(roadName(n))===q.replace(/^(pho|duong) /,'')
+ const part=n=>norm(n).includes(q)
+ const near=[...streetIndex.keys()]
+ const go=(name,point)=>{map.setView(pos(point),16);input.value=name}
+ let name=near.find(same)
+ if(name)go(name,streetIndex.get(name))
+ const typed=input.value
+ const [city,roads]=await Promise.all([cityRoads().catch(()=>({})),roadHistory().catch(()=>null)])
+ if(typed!==input.value)return
+ if(!name){
+  const far=Object.keys(city)
+  name=far.find(same)||near.find(part)||far.find(part)
+  if(name)go(name,Object.hasOwn(city,name)?city[name][0]:streetIndex.get(name))
+ }
+ if(!roads){message('find','Chưa tải được lịch sử. Hãy tìm lại.');return}
+ const key=roadName(name||''),known=Object.keys(roads).find(same)||key,places=city[key]||[]
+ message('find',(name?'':'Không tìm thấy đường này trên bản đồ Hà Nội. ')
+  +(places.length>1?'Có '+places.length+' nơi cùng tên đường này. ':'')
+  +(Object.hasOwn(roads,known)?known+' · '+reportDays(roads[known])+(places.length>1&&!placeOf(key,places)?', tính chung các nơi cùng tên.':''):noHistory))
+}
+$('pastLayer').onclick=async function(){
+ if(map.hasLayer(pastLayer)){
+  map.removeLayer(pastLayer)
+  this.setAttribute('aria-pressed','false')
+  message('past')
+  return
+ }
+ if(this.getAttribute('aria-busy')==='true')return
+ this.setAttribute('aria-busy','true')
+ try{
+  const [roads,city]=await Promise.all([roadHistory(),cityRoads()])
+  pastLayer.clearLayers()
+  for(const name of Object.keys(roads)){
+   const point=Object.hasOwn(city,name)&&placeOf(name,city[name])
+   if(!point)continue
+   const title=name+' · '+reportDays(roads[name])+' · '+approximate
+   const icon=L.divIcon({html:el('i'),className:'past-pin',iconSize:[44,44]})
+   const marker=L.marker(pos(point),{icon,title,zIndexOffset:-1000}).addTo(pastLayer)
+   marker.on('click',()=>sources(-1,name))
+   marker.on('add',()=>{
+    marker.getElement().onkeydown=e=>{
+     if(e.key==='Enter'||e.key===' '){e.preventDefault();sources(-1,name)}
+    }
+   })
+  }
+  pastLayer.addTo(map)
+  spread()
+  this.setAttribute('aria-pressed','true')
+  const pins=pastLayer.getLayers()
+  map.fitBounds(L.latLngBounds(pins.map(m=>m.getLatLng())),{paddingTopLeft:[30,130],paddingBottomRight:[mobile.matches?70:400,60],animate:false})
+  message('past',this.title+' · '+pins.length+' đường. '+(Object.keys(roads).length-pins.length)+' đường khác chỉ có trong danh sách. '+approximate+'. '+noHistory)
+ }catch{message('past','Chưa tải được lớp lịch sử. Hãy thử lại.')}
+ finally{this.removeAttribute('aria-busy')}
 }
 $('locate').onclick=()=>{
  const fail=()=>message('gps','Không lấy được vị trí hoặc vị trí ngoài Hà Nội.',()=>message('gps'))
@@ -131,10 +206,96 @@ function link(url,label){
  a.href=url;a.target='_blank';a.rel='noopener noreferrer'
  return a
 }
-async function sources(index){
+function historySection(street){
+ const section=el('details')
+ section.id='archive'
+ const heading=el('summary','','Lịch sử ngập Hà Nội 2025-2026')
+ const content=el('div')
+ section.append(heading,content)
+ section.open=!!street
+ section.ontoggle=async()=>{
+  if(!section.open||content.childElementCount)return
+  content.textContent='Đang tải…'
+  try{
+   const response=await fetch('/api/history')
+   const data=await response.json()
+   if(!response.ok){
+    content.textContent=data.detail||'Chưa tải được lịch sử.'
+    return
+   }
+   const query=el('input'),year=el('select'),filters=el('div','filters')
+   query.value=street
+   query.type='search';query.placeholder='Tìm theo tên đường'
+   query.setAttribute('aria-label','Tên đường trong lịch sử')
+   year.setAttribute('aria-label','Năm')
+   year.append(new Option('Cả hai năm',''),new Option('2026'),new Option('2025'))
+   filters.append(query,year)
+   const count=el('p'),list=el('div','entries'),storms=el('details')
+   count.setAttribute('role','status')
+   storms.append(el('summary','','Trận mưa'),el('p','','Cách thống kê điểm ngập có thể khác nhau giữa hai năm.'))
+   const table=el('table')
+   storms.append(table)
+   const extra=el('details')
+   extra.append(el('summary','',live?'Số đo và dự án':'Số đo, ngưỡng và dự án'))
+   content.replaceChildren(el('p','',noHistory),filters,storms,extra,count,list)
+   if(street)content.prepend(el('p','',approximate))
+   const inYear=r=>r.ngay.startsWith(year.value)
+   function filter(){
+    const q=norm(query.value)
+    const rows=data.diem_ngap.filter(r=>inYear(r)&&norm(r.ten_duong+' '+r.ten_diem).includes(q))
+    count.textContent=rows.length+' kết quả'
+    list.replaceChildren()
+    for(const r of rows){
+     const warning=r.loai==='nguy_co'
+     const item=el('article')
+     item.append(el('strong','',r.ten_diem),el('p',warning?'warning':'',(warning?'Cảnh báo trước':'Ghi nhận ngập')+' · '+displayDate(r.ngay)),
+      el('p','','Bắt đầu: '+(r.gio_bat_dau||missing)+' · Kết thúc: '+(r.gio_het_ngap||missing)))
+     if(r.ten_duong&&!norm(r.ten_diem).includes(norm(r.ten_duong)))item.append(el('p','',r.ten_duong))
+     if(r.mo_ta_vi_tri&&!r.ten_diem.includes(r.mo_ta_vi_tri))item.append(el('p','',r.mo_ta_vi_tri))
+     if(live&&r.mo_ta_do_sau&&!/cm/i.test(r.mo_ta_do_sau))item.append(el('p','',r.mo_ta_do_sau))
+     if(!live)item.append(el('p','',(warning?'Độ sâu dự báo: ':'Độ sâu: ')+(r.do_sau_cm?r.do_sau_cm+' cm':r.mo_ta_do_sau||missing)))
+     item.append(link(r.url,'Nguồn · Độ tin cậy '+r.do_tin_cay+(r.kiem_tra?' · '+r.kiem_tra:'')))
+     list.append(item)
+    }
+   }
+   function update(){
+    filter()
+    for(const a of extra.querySelectorAll('a'))a.hidden=!a.dataset.date.startsWith(year.value)
+    table.replaceChildren()
+    const head=table.insertRow()
+    for(const text of ['Ngày và nguồn','Mưa lớn nhất (mm)','Trạm','Số điểm ngập'])head.append(el('th','',text))
+    for(const r of data.tran_mua.filter(inYear)){
+     const tr=table.insertRow()
+     tr.insertCell().append(link(r.url,displayDate(r.ngay).replace(/\/(\d{4})$/,'/\u200b$1')))
+     for(const v of [r.luong_mua_lon_nhat_mm,r.tram_lon_nhat,r.so_diem_ngap])tr.insertCell().textContent=v||missing
+    }
+   }
+   query.oninput=filter;year.onchange=update
+   for(const [title,rows,describe] of [
+    ['Mưa đo được',data.mua_do_duoc,r=>[r.tram,r.tu_luc,r.den_luc,r.luong_mua_mm&&r.luong_mua_mm+' mm']],
+    ['Ngưỡng công bố',data.nguong_cong_bo,r=>[r.nam,r.noi_dung,r.pham_vi,r.luong_mua_mm&&r.luong_mua_mm+' mm',r.thoi_luong_phut&&r.thoi_luong_phut+' phút']],
+    ['Dự án thoát nước',data.du_an_thoat_nuoc,r=>[r.ten_cong_trinh,r.ngay_van_hanh,r.khu_vuc_anh_huong,r.mo_ta]]
+   ]){
+    if(live&&rows===data.nguong_cong_bo)continue
+    const d=el('details')
+    d.append(el('summary','',title))
+    for(const r of rows){
+     const a=link(r.url,describe(r).map(v=>v||missing).join(' · '))
+     a.dataset.date=r.den_luc||r.nam||r.ngay_van_hanh||''
+     d.append(a)
+    }
+    extra.append(d)
+   }
+   update()
+  }catch{content.textContent='Chưa tải được lịch sử. Thu gọn rồi mở lại để thử.'}
+ }
+ return section
+}
+async function sources(index,street=''){
  const box=$('sourceContent')
  box.textContent='Đang tải…'
  $('sources').showModal()
+ box.scrollTop=0
  try{
   sourceData??=await get('/api/sources')
   box.replaceChildren()
@@ -150,12 +311,15 @@ async function sources(index){
    box.append(link(p.url,'Nguồn vị trí và ghi nhận'))
    add('p','Các bản tin cùng đường có thể thuộc đoạn khác.')
   }else{
+   box.append(historySection(street))
    add('h2','Nguồn và giới hạn')
    add('p','Mưa trạm và khoảng giờ lấy từ bản tin. Mưa từng phút, độ sâu và sáu bộ tham số bể là giả định. Năm trận dùng khi hiệu chỉnh không chứng minh độ chính xác.')
-   add('p','Mốc 10 cm dùng cho xe máy trong mô phỏng. Theo Sở Xây dựng Hà Nội (7/2026), ngập úng từ 30 cm và kéo dài quá 30 phút, dưới mức đó là dềnh nước.')
+   if(!live)add('p','Mốc 10 cm dùng cho xe máy trong mô phỏng. Theo Sở Xây dựng Hà Nội (7/2026), ngập úng từ 30 cm và kéo dài quá 30 phút, dưới mức đó là dềnh nước.')
    box.append(link('https://baotintuc.vn/ha-noi-ghi-nhan-hon-10-diem-denh-nuoc-sau-tran-mua-rang-sang-post911433.html','Bản tin 25/7/2026'))
    add('p','Ngưỡng thành phố không áp dụng riêng từng phố. 10/9/2026 ghi nhận 41 mm, chưa rõ thời lượng, Minh Khai vẫn ngập.')
    add('p','Nền © OpenStreetMap contributors · ODbL · 27/12/2026. Tuyến OSRM ô tô từ cổng Bách Khoa, chưa tính ùn tắc. Điểm cách đỉnh tuyến tối đa 50 m được tính là đi qua.')
+   add('p','Toàn Hà Nội dùng đường từ OpenStreetMap. Khi bấm Tìm tuyến, trình duyệt gửi tọa độ hai điểm tới OSRM và tọa độ điểm đến tới Open-Meteo. NgậpMap không lưu vị trí. Lịch sử theo tên đường chỉ dùng để tra cứu.')
+   box.append(link('https://project-osrm.org/','OSRM · Tuyến ô tô'))
    box.append(link('https://www.openstreetmap.org/copyright','OpenStreetMap'),link('https://open-meteo.com/','Open-Meteo · mô hình khu vực'))
    add('h2','Mưa đo và mô hình (mm)')
    const table=el('table')
@@ -174,7 +338,7 @@ async function sources(index){
   for(const r of sourceData.history){
    if(p&&!['Minh Khai','Mạc Thị Bưởi','Bạch Mai|Thanh Nhàn','Bà Triệu','Hàng Chuối','Đại Cồ Việt|Giải Phóng',...cfg.records.map(r=>r.ten)][index].split('|').some(x=>r.ten_duong.includes(x)))continue
    const kind={ngap:'Ghi nhận ngập',nguy_co:'Cảnh báo trước',dong_nuoc:'Dềnh nước'}[r.loai]
-   box.append(link(r.url,(r.ngay||'Chưa rõ ngày')+' · '+kind+' · '+r.ten_diem+(r.do_sau_cm?(r.loai==='nguy_co'?' · Dự báo ':' · Theo tin ')+r.do_sau_cm+' cm':'')))
+   box.append(link(r.url,(r.ngay||'Chưa rõ ngày')+' · '+kind+' · '+r.ten_diem+(!live&&r.do_sau_cm?(r.loai==='nguy_co'?' · Dự báo ':' · Theo tin ')+r.do_sau_cm+' cm':'')))
   }
  }catch{box.textContent='Chưa tải được nguồn. Đóng và mở lại để thử.'}
 }
@@ -182,8 +346,8 @@ $('info').onclick=()=>sources(-1)
 $('close').onclick=()=>$('sources').close()
 const viTime=s=>s.slice(11,16)+' '+s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)
 // Dự phòng khi máy chủ không lấy được Open-Meteo (IP chung trên máy chủ miễn phí hay bị từ chối). Cùng cách tính với weather.py.
-async function browserWeather(){
- const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=21.005&longitude=105.845&timezone=Asia/Bangkok&current=temperature_2m,relative_humidity_2m,wind_speed_10m,rain&minutely_15=rain&hourly=rain,precipitation_probability&past_days=1&forecast_days=4',{signal:AbortSignal.timeout(8000)})
+async function browserWeather(lat=21.005,lon=105.845,signal=AbortSignal.timeout(8000)){
+ const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Asia/Bangkok&current=temperature_2m,relative_humidity_2m,wind_speed_10m,rain&minutely_15=rain&hourly=rain,precipitation_probability&past_days=1&forecast_days=4`,{signal})
  if(!r.ok)throw Error(String(r.status))
  const {current:c,hourly:h,minutely_15:m}=await r.json()
  const num=(v,low=0,high=1000)=>{if(typeof v!=='number'||!(v>=low&&v<=high))throw Error('số liệu sai');return v}
@@ -199,7 +363,7 @@ async function weather(){
  const box=$('weather')
  box.textContent='Đang tải thời tiết…'
  try{
-  const w=await get('/api/weather').catch(browserWeather)
+  const w=await get('/api/weather').catch(()=>browserWeather())
   const next=w.hours.find(h=>h[1]>0)
   box.replaceChildren(el('h1','',fmt(w.temp)+' °C · Bách Khoa'),el('p','',(w.old?'Dữ liệu cũ · ':'')+(w.fallback?'Bản lưu · ':'')+'Cập nhật '+viTime(w.updated)),
    el('p','','Độ ẩm '+w.humidity+'% · Gió '+fmt(w.wind)+' km/h'),

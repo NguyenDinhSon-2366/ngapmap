@@ -1,4 +1,5 @@
-import json, urllib.parse, urllib.request, gzip, time
+import json, math, re, sys, urllib.parse, urllib.request, gzip, time
+from collections import defaultdict
 from pathlib import Path
 
 def fetch(q):
@@ -25,4 +26,27 @@ def build():
         features[way['id']]=dict(type='Feature',properties=dict(k=kind,n=t.get('name','')),geometry=dict(type='Polygon' if polygon else 'LineString',coordinates=[pts] if polygon else pts))
     if not features:raise ValueError('Không có dữ liệu')
     Path('static/hanoi.geojson').write_text(json.dumps(dict(type='FeatureCollection',features=list(features.values())),ensure_ascii=False,separators=(',',':')),encoding='utf8')
-if __name__=='__main__':build()
+
+def places(points):
+    # Các đoạn cách nhau dưới 1,5 km là cùng một đường. Nơi có nhiều đoạn nhất đứng đầu.
+    left,groups=set(points),[]
+    while left:
+        group=[left.pop()]
+        for a in group:
+            near={b for b in left if math.hypot((a[0]-b[0])*103.8,(a[1]-b[1])*110.6)<1.5}
+            left-=near;group+=near
+        x,y=(sum(p[i] for p in group)/len(group) for i in (0,1))
+        groups.append((-len(group),min(group,key=lambda p:((p[0]-x)**2+(p[1]-y)**2,p))))
+    return [list(p) for _,p in sorted(groups)]
+
+def streets():
+    q='[out:json][timeout:60];area["ISO3166-2"="VN-HN"]->.h;way(area.h)[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)$"][name][name!~"^(Ngõ|Ngách|Hẻm|Ngo |Kiệt)"];out tags center qt;'
+    raw=Path('work/ways.json')
+    names=defaultdict(list)
+    for way in json.loads(raw.read_bytes()) if raw.exists() else fetch(q):
+        c=way['center']
+        names[re.sub('^(Phố|Đường) ','',way['tags']['name'])].append((round(c['lon'],5),round(c['lat'],5)))
+    if not names:raise ValueError('Không có dữ liệu')
+    Path('static/duong.json').write_text(json.dumps({n:places(names[n]) for n in sorted(names)},ensure_ascii=False,separators=(',',':')),encoding='utf8')
+
+if __name__=='__main__':streets() if sys.argv[1:]==['duong'] else build()

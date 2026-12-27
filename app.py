@@ -175,6 +175,22 @@ def sources():
     return dict(history=src.history,measured=src.measured,limits=src.limits,comparison=src.comparison)
 
 
+@app.get('/api/history')
+def hanoi_history(summary: bool = False):
+    try:
+        if not summary:
+            return {name: src.hanoi_rows(name) for name in src.HANOI_FILES}
+        dates = {}
+        for row in src.hanoi_rows('diem_ngap'):
+            if row['loai'] == 'ngap' and row['ten_duong']:
+                dates.setdefault(row['ten_duong'], set()).add(row['ngay'])
+        return {name: dict(count=len(days), latest=max(days)) for name, days in dates.items()}
+    except ValueError as exc:
+        raise HTTPException(500, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(500, 'Không đọc được tệp lịch sử Hà Nội') from exc
+
+
 @app.get('/api/results')
 def results():
     path = c.RESULTS/'tong_hop.csv'

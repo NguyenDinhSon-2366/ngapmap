@@ -60,7 +60,7 @@ function drawMap(){
   target.setAttribute('aria-label',body.textContent+' · '+z.name+(i===5?' · Nguồn chưa chắc chắn':''))
  })
  const active=selected??data.best
- const showRoutes=!live&&(tab==='routes'||story?.index>=2)
+ const showRoutes=!live&&!planner.active&&(tab==='routes'||story?.index>=2)
  const key=String(showRoutes)+replay.destination+data.best+active+data.routes.map(r=>r.blocked?2:+r.high).join('')
  if(lineKey===key)return
  lines.clearLayers();lineKey=key
@@ -308,6 +308,7 @@ function view(name){
  $('geo').hidden=tab==='sim';$('sim').hidden=tab!=='sim'
  $('cards').replaceChildren()
  $('geo').classList.toggle('routing',tab==='routes')
+ planner.sync(tab==='routes'&&!story)
  if(tab!=='sim'){map.invalidateSize({animate:false});center()}
  render()
 }

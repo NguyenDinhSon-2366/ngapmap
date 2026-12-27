@@ -23,8 +23,8 @@ Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). N�
 
 ## Bản đồ, điểm theo dõi và nguồn dữ liệu
 
-- **Bản đồ cả Hà Nội**: Khi có mạng, trình duyệt tải ô bản đồ từ `tile.openstreetmap.org` cho đúng phần đang xem. Ô nào không tải được thì nền lưu sẵn của khu Bách Khoa, Hai Bà Trưng hiện ra thay thế. Ngoài khu này chưa có điểm theo dõi ngập và chưa tìm được tên đường.
-- **Nền lưu sẵn**: Tạo một lần từ Overpass API bằng `fetch_map.py` (đọc `work/osm.json` nếu có) và lưu rút gọn vào `static/hanoi.geojson`. Web tự vẽ trên `<canvas>`, không gọi Overpass khi chạy. Có tìm tên đường không phân biệt dấu và định vị GPS (chỉ xử lý trong trình duyệt). Luôn hiển thị `© OpenStreetMap contributors`.
+- **Bản đồ cả Hà Nội**: Khi có mạng, trình duyệt tải ô bản đồ từ `tile.openstreetmap.org` cho đúng phần đang xem. Ô nào không tải được thì nền lưu sẵn của khu Bách Khoa, Hai Bà Trưng hiện ra thay thế. Ngoài khu này chưa có điểm theo dõi. Có thể tra cứu lịch sử theo tên đường mà không định vị trên bản đồ.
+- **Nền lưu sẵn**: Tạo một lần từ Overpass API bằng `fetch_map.py` (đọc `work/osm.json` nếu có) và lưu rút gọn vào `static/hanoi.geojson`. Web tự vẽ trên `<canvas>`, không gọi Overpass khi chạy. Có tìm tên đường không phân biệt dấu và định vị GPS. Luôn hiển thị `© OpenStreetMap contributors`.
 - **6 điểm theo dõi** (`data/diem_ban_do.csv`, chỉ số `zone` từ `0` đến `5`, tọa độ gần đúng):
   1. `0` — Minh Khai (chân cầu Vĩnh Tuy)
   2. `1` — Mạc Thị Bưởi
@@ -35,6 +35,27 @@ Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). N�
 - **Tuyến đường OSRM**: Hai điểm đến từ cổng Bách Khoa là **Thanh Nhàn** (`Qua Bạch Mai` qua điểm 2; `Qua Trần Khát Chân` không đi qua điểm theo dõi) và **Vĩnh Tuy** (`Qua Trần Khát Chân` không đi qua điểm theo dõi; `Qua Minh Khai` qua điểm 0). Thời gian đi tính theo ô tô từ OSRM, chưa tính kẹt xe. File gốc `data/osrm17.json` và `data/osrm0.json` lưu trong `data/`; chạy `.\.venv\Scripts\python.exe sources.py` để tạo lại `data/routes.json`.
 - **9 điểm lịch sử** (`data/diem_lich_su.csv`): 3 nơi báo chí từng ghi nhận ngập (ô vuông đặc) và 6 nơi từng được cảnh báo (ô vuông rỗng). Vị trí gần đúng theo tên phố, chỉ có ngày và nguồn. Không có độ sâu mô phỏng, không tham gia tính nguy cơ, chi phí tuyến hay thí nghiệm. Hiện khi bản đồ đủ gần (mức phóng từ 14), được ẩn khi chạy demo.
 - **Nguyên tắc tuyến thiếu điểm theo dõi**: Tuyến không đi qua điểm theo dõi nào có `score = None` với lý do `"Chưa có điểm theo dõi trên tuyến này"`, **không bao giờ** là `Đề xuất` và không so chi phí với tuyến có dữ liệu. Khi tuyến có dữ liệu bị loại vì ngập, giao diện cảnh báo `"Tránh <tên điểm>"` và hiển thị tuyến còn lại như `"Tuyến thay thế, chưa có điểm theo dõi"`. Khi mọi tuyến đều không đánh giá được, hiển thị `"Chưa đủ căn cứ để đề xuất"`.
+
+## Tìm tuyến toàn Hà Nội
+
+Trong **Chọn tuyến**, mặc định là **Tuyến mẫu có dự báo**. Chuyển sang **Toàn Hà Nội** để tra cứu đường đi bằng ô tô.
+
+1. Nhập tên đường tại **Điểm đi** và **Điểm đến**. Có thể gõ không dấu, dùng phím mũi tên xuống để tới gợi ý, Tab để di chuyển và Enter để chọn. Với đường trùng tên, chọn một nơi theo tọa độ và kiểm tra dấu A hoặc B trên bản đồ.
+2. Có thể lấy vị trí hiện tại làm điểm đi. Để chọn chính xác hơn, bấm nút bản đồ bên cạnh từng ô rồi bấm vào bản đồ, hoặc dùng các phím mũi tên để di chuyển và Enter để chọn tâm. Esc hủy chọn.
+3. Bấm **Tìm tuyến**. Các tuyến giữ thứ tự của OSRM. Bấm tiêu đề một tuyến để xem đường màu xanh, các tuyến khác có nét đứt xám. Thời gian tính cho ô tô, chưa tính kẹt xe. Bấm tên đường từng ngập để xem ngày và nguồn. Bản tin có thể nói về đoạn khác hoặc đường cùng tên ở nơi khác.
+
+Gợi ý lấy từ danh mục OpenStreetMap trong `static/duong.json`. Khi tìm tuyến, trình duyệt gửi tọa độ hai điểm tới OSRM và tọa độ điểm đến tới Open-Meteo. NgậpMap không lưu vị trí. Hai dịch vụ cần mạng. Nếu thời tiết lỗi, có thể thử lại riêng mà vẫn giữ kết quả tuyến.
+
+Mưa tại điểm đến là dự báo mô hình của Open-Meteo. Chế độ toàn thành phố không tính độ sâu, nguy cơ hay chi phí ngập. Không có dữ liệu không có nghĩa là đường không ngập.
+
+## Tra cứu lịch sử ngập Hà Nội 2025-2026
+
+Mở **Dữ liệu và nguồn → Lịch sử ngập Hà Nội 2025-2026**. Nhập tên đường có dấu hoặc không dấu, chọn năm và mở **Trận mưa** để xem mưa lớn nhất, trạm và số điểm ngập theo nguồn. Tên đường lọc danh sách điểm, năm lọc cả bảng mưa. Các dự án thiếu ngày vận hành chỉ hiện khi chọn cả hai năm.
+
+- Có 266 ghi nhận ngập và 11 **Cảnh báo trước**. Mỗi thẻ kèm ngày, giờ, độ tin cậy và liên kết nguồn. Ô trống ghi **Nguồn không nêu**. Xem độ sâu trong chế độ Phát lại hoặc Mô phỏng.
+- Ô tìm đường trên bản đồ cho biết số ngày có ghi nhận ngập và ngày gần nhất. Nhiều tin cùng ngày trên cùng đường tính một lần. Cảnh báo không được tính.
+- Bấm nút hình sóng cạnh **Tìm** để bật hoặc tắt **Điểm từng ngập**. Lớp này mặc định tắt. Chọn dấu tròn tím để xem ghi nhận. Vị trí gần đúng theo tên đường, mỗi đường một dấu. Đặt được 86 trong 99 đường. Đường trùng tên ở nhiều nơi mà tin không nêu rõ, hoặc không có tên trên OpenStreetMap, chỉ có trong danh sách. Ô tìm đường dùng 3.140 tên đường toàn Hà Nội trong `static/duong.json` (tạo lại bằng `python fetch_map.py duong`).
+- Không có dữ liệu không có nghĩa là đường không ngập. Cách thống kê có thể khác giữa hai năm. Không suy ra xu hướng từ số điểm trong bản tin. Dữ liệu chỉ phục vụ tra cứu, không dùng để huấn luyện, dự báo hoặc chọn tuyến.
 
 ## Ba chế độ hiển thị
 
@@ -97,6 +118,7 @@ Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), the
 - `POST /api/reports`: gửi phản ánh cộng đồng JSON gồm `scenario`, `seed`, `minute`, `zone` (`0–5`), `flooded` (`bool`), `session`, `device` (32 hex thường). Lưu trong SQLite bảng `session_reports`, tách biệt giữa các phiên, hết hạn sau 15 phút.
 - `GET /api/weather`: trả thời tiết hiện tại và dự báo 48 giờ từ Open-Meteo (có cache 10 phút).
 - `GET /api/sources`: trả lịch sử 44 ghi nhận ngập, số đo mưa, ngưỡng công bố và bảng đối chiếu Open-Meteo.
+- `GET /api/history` trả 5 bảng trong `data/hanoi_2025_2026/` khi mở lịch sử. `GET /api/history?summary=true` trả số ngày và ngày gần nhất theo đường khi tìm đường, tra cứu tuyến hoặc bật lớp.
 - `GET /api/results`: đọc bảng `results/tong_hop.csv`.
 
 ## Kiểm định trình duyệt (cho người phát triển)
@@ -108,7 +130,6 @@ npm ci --prefix work
 node work/check.cjs
 node work/compact.cjs
 node work/study.cjs
-node work/clock.cjs
 node work/story.cjs
 node work/audit.cjs docs/screenshots
 node work/layout.cjs
@@ -116,10 +137,17 @@ node work/contrast.cjs
 node work/session.cjs
 node work/keyboard.cjs
 node work/hanoi.cjs
+node work/history.cjs
 node work/tiles.cjs
-node work/verify.cjs
+node work/browser.cjs
+node work/offline.cjs
+node work/route.cjs
 node work/endurance.cjs
+node work/verify.cjs
+node work/clock.cjs
 ~~~
+
+`route.cjs` giả lập OSRM và Open-Meteo. Chạy riêng `verify.cjs` rồi `clock.cjs` khi các bài khác đã kết thúc để tránh ảnh hưởng phép đo thời gian.
 
 ## Ghi nguồn
 

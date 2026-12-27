@@ -264,7 +264,9 @@ th{background:var(--bg);font-size:var(--sm)}td:first-child{text-align:left;font-
 .history{font-size:12px;padding:0}
 #sources{width:min(720px,94vw);max-height:85dvh;border:0;color:var(--ink);border-radius:16px}
 #sources::backdrop{background:#0f253666}
-#close{position:sticky;top:0;float:right;background:var(--sky)}
+#sources[open]{display:flex;flex-direction:column}
+#close{align-self:flex-end;background:var(--sky)}
+#sourceContent{overflow:auto}
 #sources a,#fact a{display:flex;align-items:center;min-height:44px;padding:6px 0;color:var(--blue);border-bottom:1px solid var(--line)}
 #sources summary{padding:12px;cursor:pointer;font-weight:600;min-height:44px}
 #weather>*{margin-bottom:10px}#weather p,#sources p{font-size:14px;line-height:1.7}
@@ -335,7 +337,7 @@ th{background:var(--bg);font-size:var(--sm)}td:first-child{text-align:left;font-
  #panel:not(.open) #handle:before{display:none}
  #panel:not(.open) #title{min-height:44px;display:flex;align-items:center;max-width:70%}
  #panel:not(.open) #suggest{padding-inline:5px}
- #geo.routing{--sheet:55px}
+ #geo.routing{--sheet:94px}
  .live #geo{--sheet:105px}
  .story #geo,.story #geo.routing{--sheet:206px}
  .story #storyText{min-height:0}
@@ -385,4 +387,75 @@ th{background:var(--bg);font-size:var(--sm)}td:first-child{text-align:left;font-
 @media(min-width:921px) and (max-width:1279px){
  #modebar{left:16px;top:132px;max-width:352px;gap:0}#modebar select{flex:none}#modeText{width:100%;padding:0 var(--m) var(--s)}
  .legend b,.legend .record{display:none}
+}
+#pastLayer{padding:0;border:0}
+#pastLayer[aria-pressed=true]{background:var(--navy);color:white}
+.past-pin{display:grid;place-items:center}
+.past-pin i{width:20px;height:20px;background:#653c86;border:3px solid white;border-radius:50%;box-shadow:var(--shadow)}
+.story .past-pin{display:none}
+#archive{clear:both;overflow-wrap:anywhere}
+#archive summary{color:var(--blue);border-bottom:1px solid var(--line)}
+#archive>summary{background:var(--sky);border-radius:var(--r);margin-block:var(--s)}
+#archive .filters{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+#archive input,#archive select{flex:1 1 150px;margin:0;min-width:0;border:1px solid #7f93a4;border-radius:var(--r);padding:0 8px}
+#archive input::placeholder{color:var(--soft)}
+#archive table{text-align:left}
+#archive td a{border:0}
+#archive .entries{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+#archive article{padding:12px;border:1px solid var(--line);border-radius:var(--r)}
+#archive .warning{color:var(--warn);font-weight:600}
+#archive [role=status]{padding-block:12px}
+#archive article a{border:0}
+@media(max-width:920px){#search{width:min(240px,calc(100% - 100px))}}
+
+/* Tuyến toàn thành phố có khung bản đồ riêng, không chồng bảng lên tuyến. */
+#routeMode{width:100%;margin:0 0 12px;color:var(--navy);font-weight:600;background:var(--sky);border-color:#8eaabc}
+.cityRouting :is(#summary,#details,#handle,#modebar,footer,#search,.legend,#locate,.leaflet-marker-icon:not(.city-end)){display:none!important}
+.cityRouting #geo{display:grid;grid-template-columns:minmax(0,1fr) 390px;grid-template-rows:100%;gap:0}
+.cityRouting .frame,.cityRouting #panel{position:relative;inset:auto;width:100%;height:100%;min-height:0;border-radius:0;transition:none}
+.cityRouting #panel{padding:18px;scroll-padding:10px}
+.cityRouting #map{max-height:none}
+.cityRouting .zoom{right:10px;bottom:36px;grid-template-columns:44px}
+.cityRouting #credit{right:0;bottom:0}
+.cityRouting #home{margin-bottom:0}
+#planner{overflow-wrap:anywhere}
+#planner h1{font-size:18px;margin-bottom:12px}
+#planner p{font-size:13px;line-height:1.55}
+#cityForm{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.endpoint label{display:block;font-weight:600;margin-bottom:5px}
+.endpoint label:before{content:"A";display:inline-grid;place-items:center;background:var(--navy);color:white;border-radius:50%;width:21px;height:21px;font-size:12px;margin-right:7px}
+.endpoint+.endpoint label:before{content:"B";background:var(--blue)}
+.pointRow{display:flex;gap:6px}
+.pointRow input{flex:1;min-width:0;border:1px solid #7f93a4;border-radius:var(--r);padding:0 10px;background:white}
+.pointRow input::placeholder{color:var(--soft)}
+.pointRow button{padding:0;color:var(--blue);border-color:#8eaabc}
+.pointRow button[aria-pressed=true]{color:white;background:var(--navy)}
+.choices{max-height:145px;overflow:auto}
+.choices button,.streetReport{display:block;width:100%;color:var(--blue);text-align:left;padding:8px 4px;border-radius:0;border-bottom:1px solid var(--line)}
+.choices button:hover,.streetReport:hover{background:var(--sky)}
+#pickHint{position:absolute;top:8px;left:8px;max-width:calc(100% - 76px);z-index:505;background:white;color:var(--navy);box-shadow:var(--shadow);padding:8px;border-radius:var(--r)}
+#map.picking{cursor:crosshair}
+#map.picking:after{content:'+';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:32px;font-weight:700;color:var(--navy);text-shadow:0 0 3px white;pointer-events:none;z-index:650}
+#routeStatus:not(:empty){margin:12px 0;color:var(--navy);font-weight:600}
+#routeWeather:not(:empty){padding:12px;background:var(--sky);border-radius:var(--r);color:var(--navy)}
+#cityResults article{margin-block:12px;border:1px solid var(--line);border-radius:12px;padding:0 12px 12px}
+#cityResults article:has([aria-pressed=true]){border-color:var(--blue);box-shadow:inset 3px 0 var(--blue)}
+#cityResults p+p{margin-top:8px}
+.routeChoice{display:flex;justify-content:space-between;flex-wrap:wrap;width:100%;padding:6px 0;color:var(--soft)}
+.routeChoice strong{font-size:16px}
+.routeChoice[aria-pressed=true]{color:var(--blue)}
+@media(max-width:920px){
+ body:not(.cityRouting) #routeMode{float:left;position:relative;z-index:3;width:calc(100% - 88px);margin:0;font-size:12px;padding:0 4px}
+ .routing #handle{width:86px;margin-left:auto}
+ .routing #handle:before{display:none}
+ .routing #summary{clear:both}
+ .cityRouting #geo{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr)}
+ .cityRouting #panel{padding:12px 16px}
+ .cityRouting #routeMode{font-size:14px}
+ .cityRouting .zoom{bottom:28px;gap:0}
+ .cityRouting #cityForm{gap:8px}
+}
+@media(max-width:920px) and (max-height:500px) and (orientation:landscape){
+ .cityRouting #geo{grid-template-columns:minmax(0,1fr) clamp(260px,43vw,360px);grid-template-rows:100%}
+ .cityRouting #panel{padding:10px}
 }

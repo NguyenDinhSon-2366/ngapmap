@@ -18,6 +18,23 @@
   - Sửa lỗi hỏng mã tiếng Việt trong `fetch_map.py`.
   - Chạy lại `study.py` sau khi sửa `choose()` và `study.picks()` để cập nhật `docs/study/b2.csv`, `docs/study/rq3.csv` và `static/study.json`.
 
+### Tra cứu lịch sử toàn Hà Nội 2025-2026
+
+- Năm tệp UTF-8 BOM trong `data/hanoi_2025_2026/` gồm `diem_ngap.csv` (277 dòng), `tran_mua.csv` (21), `mua_do_duoc.csv` (181), `nguong_cong_bo.csv` (13) và `du_an_thoat_nuoc.csv` (12). Danh sách tệp cố định trong `sources.HANOI_FILES` loại trừ `bi_loai.csv`. Tách biệt với dữ liệu cũ, 6 điểm theo dõi, 9 điểm lịch sử cũ và 5 trận phát lại.
+- `GET /api/history` chỉ được gọi khi mở mục lịch sử. Máy chủ kiểm tra cột, ngày giờ, số, loại, độ tin cậy và URL HTTP(S). Dòng sai làm dừng đọc và trả lỗi kèm tên tệp, dòng, cột. Giữ nguyên dấu bất đẳng thức, khoảng và chú thích trong số liệu. Chế độ Hiện tại ẩn độ sâu tính bằng cm và mục ngưỡng có số đo độ sâu.
+- `GET /api/history?summary=true` đọc riêng bảng điểm. Ô tìm đường và lớp bản đồ dùng chung bản tóm tắt trong phiên trang. Mỗi cặp `ten_duong` và `ngay` khác nhau với `loai=ngap` tính một lần. Bỏ qua tên đường trống và 11 cảnh báo trước. Không dùng kết quả cho mô hình hay tuyến.
+- Nút hình sóng bật lớp **Điểm từng ngập**. Tọa độ lấy từ `static/duong.json` (tên và vị trí đường toàn Hà Nội, OpenStreetMap), khớp toàn bộ tên, không gọi geocoding lúc chạy. Đặt được 86 trong 99 đường. Tên có ở nhiều nơi chỉ được đặt khi tin nêu mốc nhận ra được (`placed` trong `static/hanoi.js`, có bài thử `test_places`). Các đường như Quang Trung, Phùng Hưng, Lê Trọng Tấn lẫn tin của nhiều nơi nên chỉ liệt kê. Dấu chỉ cho biết vị trí gần đúng theo tên đường.
+- Kiểm tra bằng `python -m pytest -q test_history.py` và `node work/history.cjs` với `NGAP_URL` trỏ đến máy chủ thử. Kiểm tra lại số dòng và quy tắc ghép khi thay CSV hoặc GeoJSON.
+
+### Tìm tuyến toàn Hà Nội
+
+- **Chọn tuyến** mở ở **Tuyến mẫu có dự báo**. Chọn **Toàn Hà Nội** để dùng `static/route.js`. Khung bản đồ và bảng kết quả tách riêng, xếp dọc trên điện thoại. Khi chạy demo, web ẩn lớp tuyến thành phố. Khi thoát, web hiển thị lại tuyến đã chọn mà không gọi lại dịch vụ.
+- Gợi ý lấy từ `cityRoads()`. Tọa độ đại diện cho tên đường, có thể khác địa chỉ thực tế. Với nhiều nơi trùng tên, người dùng phải chọn một nơi. Có thể bấm lên bản đồ để đặt A hoặc B, hoặc dùng GPS cho A. NgậpMap giữ lựa chọn trong bộ nhớ của trang, không ghi vị trí vào cơ sở dữ liệu hay bộ nhớ trình duyệt lâu dài.
+- Khi bấm **Tìm tuyến**, trình duyệt gửi hai cặp kinh độ, vĩ độ đến `router.project-osrm.org/route/v1/driving/` và gửi vị trí B đến Open-Meteo. Kiểm tra mã phản hồi, hình học LineString, tọa độ, quãng đường và thời gian. Thời hạn chờ 10 giây. Đổi điểm sẽ hủy yêu cầu cũ. Lỗi thời tiết có thể thử lại riêng.
+- Giữ nguyên thứ tự OSRM. Màu xanh biểu thị tuyến đang chọn, xám nét đứt là các tuyến khác. Mỗi tuyến dùng tên từ `legs[].steps[].name`, bỏ tên trống và tên lặp, bỏ tiền tố loại đường bằng `roadName()` rồi đối chiếu toàn bộ tên với `roadHistory()`. Nếu `placeOf()` không phân biệt được các nơi cùng tên, giao diện nêu giới hạn ngay dưới đường đó.
+- Lịch sử là thông tin theo tên đường. Không suy ra tình trạng ngập của đoạn đang đi. Thời gian là ước tính ô tô chưa tính kẹt xe. Không đưa các tuyến tra cứu hay thời tiết điểm đến vào mô hình, chi phí tuyến mẫu, `/api/replay` hoặc thí nghiệm.
+- Chạy `node work/route.cjs` với `NGAP_URL` trỏ tới máy chủ thử. Bài kiểm tra thay OSRM và Open-Meteo bằng phản hồi giả, gồm một hoặc nhiều tuyến, lỗi, hết giờ, yêu cầu chồng nhau, GPS, chọn trên bản đồ, tra cứu lịch sử, vào và thoát demo. Khi thử thật, chọn Tạ Quang Bửu ở Bách Khoa và Quang Trung ở Hà Đông (gần 20.96106, 105.76305). Kết quả phụ thuộc thời điểm và dữ liệu dịch vụ.
+
 ## 2. Kết quả thí nghiệm mới (6 vùng, 172.800 hàng)
 
 ### 2.1. Đánh giá theo cặp vùng–trận (`results/tong_hop.csv`, 10 seed × 80 trận kiểm tra × 6 vùng)

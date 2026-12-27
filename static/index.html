@@ -25,13 +25,44 @@
  <section id="geo">
   <div class="frame">
    <div role="region" id="map" aria-label="Bản đồ Hà Nội"></div>
-   <form id="search"><input id="street" type="search" placeholder="Tìm tên đường" aria-label="Tên đường"><button>Tìm</button></form>
+   <form id="search"><input id="street" type="search" placeholder="Tìm tên đường" aria-label="Tên đường"><button>Tìm</button>
+    <button type="button" id="pastLayer" data-icon="wave" aria-pressed="false" aria-label="Điểm từng ngập" title="Điểm từng ngập"></button></form>
    <span id="credit">© OpenStreetMap contributors</span>
+   <div id="pickHint" role="status" hidden></div>
    <div class="legend"><span class="wet"><i></i>Đang ngập</span><b>Nguy cơ 15 phút tới</b><span class="l0"><i></i>Thấp</span><span class="l1"><i></i>Vừa</span><span class="l2"><i></i>Cao</span><span class="record ngap"><i></i>Từng ngập</span><span class="record nguy_co"><i></i>Từng cảnh báo</span></div>
    <div class="zoom"><button id="locate" title="Vị trí của tôi" aria-label="Vị trí của tôi" data-icon="pin"></button><button id="home" data-icon="target" title="Xem toàn vùng" aria-label="Xem toàn vùng"></button><button id="plus" aria-label="Phóng to">+</button><button id="minus" aria-label="Thu nhỏ">−</button></div>
   </div>
   <aside id="panel" aria-label="Thông tin khu vực">
+   <select id="routeMode" aria-label="Phạm vi tuyến" hidden>
+    <option value="sample">Tuyến mẫu có dự báo</option>
+    <option value="city">Toàn Hà Nội</option>
+   </select>
    <button id="handle" aria-label="Mở bảng thông tin" aria-expanded="false" aria-controls="details"></button>
+   <section id="planner" aria-label="Tìm tuyến toàn Hà Nội" hidden>
+    <h1>Tìm tuyến toàn Hà Nội</h1>
+    <form id="cityForm" autocomplete="off">
+     <div class="endpoint">
+      <label for="origin">Điểm đi</label>
+      <div class="pointRow"><input id="origin" type="search" placeholder="Nhập tên đường" aria-controls="originList">
+       <button type="button" id="useGPS" data-icon="pin" aria-label="Dùng vị trí hiện tại làm điểm đi" title="Vị trí hiện tại"></button>
+       <button type="button" id="pickA" data-icon="map" aria-label="Chọn điểm đi trên bản đồ" title="Chọn trên bản đồ" aria-pressed="false"></button>
+      </div>
+      <div id="originList" class="choices"></div>
+     </div>
+     <div class="endpoint">
+      <label for="destinationRoad">Điểm đến</label>
+      <div class="pointRow"><input id="destinationRoad" type="search" placeholder="Nhập tên đường" aria-controls="destinationRoadList">
+       <button type="button" id="pickB" data-icon="map" aria-label="Chọn điểm đến trên bản đồ" title="Chọn trên bản đồ" aria-pressed="false"></button>
+      </div>
+      <div id="destinationRoadList" class="choices"></div>
+     </div>
+     <p id="routePrivacy">Vị trí theo tên đường là gần đúng. Khi tìm tuyến, OSRM nhận cả hai tọa độ và Open-Meteo nhận tọa độ điểm đến. NgậpMap không lưu vị trí.</p>
+     <button id="findRoute" class="primary" data-icon="route" aria-describedby="routePrivacy">Tìm tuyến</button>
+    </form>
+    <p id="routeStatus" role="status"></p>
+    <div id="routeWeather" role="status"></div>
+    <div id="cityResults"></div>
+   </section>
    <section id="weather" hidden></section>
    <div id="summary">
     <h1 id="title">Đang tải trận mưa…</h1>
@@ -103,5 +134,6 @@
 </template>
 <script src="/static/leaflet/leaflet.js"></script>
 <script src="/static/hanoi.js"></script>
+<script src="/static/route.js"></script>
 <script src="/static/app.js"></script>
 </body></html>

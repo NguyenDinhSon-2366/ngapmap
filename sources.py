@@ -86,4 +86,68 @@ def routes():
         result.append(dict(name=d,url=url,paths=paths))
     (ROOT/'data/routes.json').write_text(json.dumps(result,ensure_ascii=False),encoding='utf8')
 
+
+HANOI_FILES = {
+    'diem_ngap': 'ten_diem ten_duong quan_huyen mo_ta_vi_tri ngay gio_bat_dau gio_het_ngap do_sau_cm mo_ta_do_sau loai do_tin_cay kiem_tra',
+    'tran_mua': 'ngay gio_bat_dau gio_tanh luong_mua_lon_nhat_mm tram_lon_nhat so_diem_ngap thoi_gian_rut',
+    'mua_do_duoc': 'tram quan_huyen tu_luc den_luc luong_mua_mm do_tin_cay',
+    'nguong_cong_bo': 'noi_dung luong_mua_mm thoi_luong_phut pham_vi nam',
+    'du_an_thoat_nuoc': 'ten_cong_trinh khu_vuc_anh_huong ngay_van_hanh mo_ta',
+}
+
+
+def check_field(key, value):
+    if key == 'url':
+        url = urlsplit(value)
+        return url.scheme in ('http', 'https') and url.hostname and not re.search(r'\s', value)
+    if key in ('ngay', 'ngay_van_hanh', 'tu_luc', 'den_luc'):
+        pattern = '%Y-%m-%d %H:%M' if key in ('tu_luc', 'den_luc') and ' ' in value else '%Y-%m-%d'
+        return datetime.strptime(value, pattern).year in (2025, 2026)
+    if key.startswith('gio_'):
+        return datetime.strptime(value, '%H:%M')
+    if key in ('luong_mua_mm', 'luong_mua_lon_nhat_mm', 'do_sau_cm'):
+        number = r'\d{1,3}' if key == 'do_sau_cm' else r'\d+(?:\.\d+)?'
+        if not re.fullmatch(fr'(?:[<>]?{number}|{number}-{number})', value):
+            return False
+        parts = value.lstrip('<>').split('-')
+        return 0 <= float(parts[0]) <= float(parts[-1]) <= 3000
+    if key == 'so_diem_ngap':
+        return re.fullmatch(r'>?\d+(?: \((?:trung tâm|nêu tên)\))?', value)
+    if key == 'nam':
+        return value in ('2025', '2026')
+    if key == 'thoi_luong_phut':
+        return value.isdecimal() and 0 < int(value) <= 4320
+    if key == 'loai':
+        return value in ('ngap', 'nguy_co')
+    if key == 'do_tin_cay':
+        return value in ('A', 'B', 'C')
+    return True
+
+
+def hanoi_rows(name):
+    path = ROOT/'data'/'hanoi_2025_2026'/f'{name}.csv'
+    columns = HANOI_FILES[name].split() + ['url', 'trich_dan', 'trich_dan_nguyen_van']
+    required = {'url', 'ngay', 'nam', 'loai', 'do_tin_cay', 'ten_diem'}
+    data = []
+    with path.open(encoding='utf-8-sig', newline='') as f:
+        reader = csv.DictReader(f, strict=True)
+        field = 'tiêu đề'
+        try:
+            if sorted(reader.fieldnames or []) != sorted(columns):
+                raise ValueError('sai cột')
+            for row in reader:
+                field = 'số cột'
+                if None in row or None in row.values():
+                    raise ValueError('thiếu hoặc thừa ô')
+                for field, value in row.items():
+                    if (value or field in required) and not check_field(field, value):
+                        raise ValueError('giá trị không hợp lệ')
+                data.append(row)
+        except (ValueError, csv.Error) as exc:
+            raise ValueError(f'{path.name}, dòng {reader.reader.line_num}, {field}: {exc}') from exc
+    if not data:
+        raise ValueError(f'{path.name}: thiếu dữ liệu')
+    return data
+
+
 if __name__=='__main__':routes()
