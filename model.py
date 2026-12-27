@@ -17,21 +17,10 @@ def storm(scenario, seed, event):
             pulse *= np.where(np.arange(len(pulse)) < len(pulse)//2, *c.JUMP)
         blocks.append(pulse)
 
-    tanks = [c.TANKS[1]]*3 if scenario == 2 else c.TANKS
     rain = np.concatenate(blocks)
-    tail = max(c.TAIL, int(rain.sum()/min(t[2] for t in tanks)/(1-c.DECAY))+c.CLEAR)
+    tail = max(c.TAIL, int(rain.sum()/min(t[2] for t in c.TANKS)/(1-c.DECAY))+c.CLEAR)
     rain = np.pad(rain, (0,tail))
-    depth = np.zeros((3,len(rain)))
-    for z,(runoff,delay,drain,scale) in enumerate(tanks):
-        if scenario == 3:
-            delay *= c.SLOW
-        if scenario == 5:
-            drain *= 1-c.DECAY*event/(c.TOTAL-1)
-        # Đáp ứng bể 1 với phần nước 1/delay chuyển sang bể 2 mỗi phút.
-        transfer = np.convolve(rain*runoff, (1-1/delay)**np.arange(len(rain))/delay)[:len(rain)]
-        net = np.cumsum(transfer-drain)
-        depth[z] = (net - np.minimum.accumulate(np.minimum(net,0))) * scale
-
+    depth = basins(rain,scenario,event)
     measured = []
     for values, sigma in zip((rain,depth), c.BAD_NOISE if scenario == 6 else c.NOISE):
         obs = np.maximum(0, values + rng.normal(0,sigma,depth.shape))
@@ -128,7 +117,7 @@ def observations(x,y):
 
 
 def train(scenario, seed):
-    history = [[],[],[]]
+    history = [[] for _ in c.ZONES]
     for event in range(c.TRAIN):
         for group,s in zip(history,observations(*storm(scenario,seed,event)[2:])):
             group.append(s)
@@ -200,9 +189,9 @@ def status(water, reports):
     return list(statuses(water,reports))[-1]
 
 
-def choose(zones):
+def choose(zones, routes_config=c.ROUTES):
     routes = []
-    for name,travel,visits,path in c.ROUTES:
+    for name,travel,visits,path in routes_config:
         reasons,points,blocked = [],[],False
         for z,eta in visits:
             zone = zones[z]
@@ -225,3 +214,31 @@ def choose(zones):
     return dict(routes=routes,best=min(eligible,key=lambda i:routes[i]['score'],default=None))
 
 
+
+
+def basins(rain,scenario,event):
+    tanks = [c.TANKS[1]]*len(c.ZONES) if scenario == 2 else c.TANKS
+    depth = np.zeros((len(tanks),len(rain)))
+    for z,(runoff,delay,drain,scale) in enumerate(tanks):
+        if scenario == 3:
+            delay *= c.SLOW
+        if scenario == 5:
+            drain *= 1-c.DECAY*event/(c.TOTAL-1)
+        # Đáp ứng bể 1 với phần nước 1/delay chuyển sang bể 2 mỗi phút.
+        transfer = np.convolve(rain*runoff, (1-1/delay)**np.arange(len(rain))/delay)[:len(rain)]
+        net = np.cumsum(transfer-drain)
+        depth[z] = (net - np.minimum.accumulate(np.minimum(net,0))) * scale
+
+    return depth
+
+
+def historical(index,seed):
+    from sources import events
+    e=events[index]
+    n=e['minutes']
+    rng=np.random.default_rng([seed,index])
+    blocks=rng.uniform(.2,1.8,(n+9)//10)
+    rain=np.repeat(blocks,10)[:n]
+    rain*=float(e['luong_mua_mm'])/rain.sum()
+    rain=np.pad(rain,(0,int(rain.sum()/.48)+65))
+    return rain,basins(rain,1,c.TRAIN)
