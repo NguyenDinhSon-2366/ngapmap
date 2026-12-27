@@ -32,6 +32,20 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
   if(width<921)await p.click('#handle')
   assert(!/\bcm\b/.test(await p.locator('body').innerText()))
   await audit('weather')
+  // Máy chủ lỗi: trình duyệt tự gọi Open-Meteo; cả hai lỗi thì báo thiếu thời tiết.
+  const hour=k=>new Date(Date.UTC(2026,11,26)+k*36e5).toISOString().slice(0,16),times=Array.from({length:96},(_,k)=>hour(k))
+  const body={current:{time:hour(30),temperature_2m:21.5,relative_humidity_2m:80,wind_speed_10m:5,rain:0},
+   minutely_15:{time:[hour(30)],rain:[0.4]},hourly:{time:times,rain:times.map((_,k)=>k===30?2:0),precipitation_probability:times.map(()=>10)}}
+  await p.route('**/api/weather',r=>r.fulfill({status:503,json:{}}))
+  await p.route('https://api.open-meteo.com/**',r=>r.fulfill({json:body,headers:{'access-control-allow-origin':'*'}}))
+  await p.click('#weather > button')
+  await p.waitForFunction(()=>/21,5 °C/.test(document.querySelector('#weather').textContent))
+  assert.match(await p.textContent('#weather'),/15 phút 0,4 mm.*2 \/ 2 \/ 2 mm/)
+  assert.equal(await p.locator('#weather .hourly > div').count(),48)
+  await p.unroute('https://api.open-meteo.com/**')
+  await p.click('#weather > button')
+  await p.waitForFunction(()=>/Chưa có thời tiết/.test(document.querySelector('#weather').textContent))
+  await p.unroute('**/api/weather')
   await p.selectOption('#mode','history')
   await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
   const at=async m=>{

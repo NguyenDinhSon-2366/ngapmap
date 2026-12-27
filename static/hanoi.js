@@ -181,11 +181,25 @@ async function sources(index){
 $('info').onclick=()=>sources(-1)
 $('close').onclick=()=>$('sources').close()
 const viTime=s=>s.slice(11,16)+' '+s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)
+// Dự phòng khi máy chủ không lấy được Open-Meteo (IP chung trên máy chủ miễn phí hay bị từ chối). Cùng cách tính với weather.py.
+async function browserWeather(){
+ const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=21.005&longitude=105.845&timezone=Asia/Bangkok&current=temperature_2m,relative_humidity_2m,wind_speed_10m,rain&minutely_15=rain&hourly=rain,precipitation_probability&past_days=1&forecast_days=4',{signal:AbortSignal.timeout(8000)})
+ if(!r.ok)throw Error(String(r.status))
+ const {current:c,hourly:h,minutely_15:m}=await r.json()
+ const num=(v,low=0,high=1000)=>{if(typeof v!=='number'||!(v>=low&&v<=high))throw Error('số liệu sai');return v}
+ const i=h.time.indexOf(c.time.slice(0,14)+'00')+1,quarter=m.rain[m.time.findLastIndex(t=>t<=c.time)]
+ if(i<24||h.time.length<i+48)throw Error('thiếu giờ')
+ const rain=h.rain.map(v=>num(v)),updated=new Date(Date.now()+7*36e5).toISOString().slice(0,19)
+ return {time:c.time,updated,fallback:false,old:Date.parse(updated+'Z')-Date.parse(c.time+'Z')>72e5,
+  temp:num(c.temperature_2m,-90,65),humidity:num(c.relative_humidity_2m,0,100),wind:num(c.wind_speed_10m),rain:num(c.rain),quarter:num(quarter),
+  totals:[1,3,24].map(k=>Math.round(rain.slice(i-k,i).reduce((a,b)=>a+b,0)*100)/100),
+  hours:h.time.slice(i,i+48).map((t,k)=>[t,rain[i+k],num(h.precipitation_probability[i+k],0,100)])}
+}
 async function weather(){
  const box=$('weather')
  box.textContent='Đang tải thời tiết…'
  try{
-  const w=await get('/api/weather')
+  const w=await get('/api/weather').catch(browserWeather)
   const next=w.hours.find(h=>h[1]>0)
   box.replaceChildren(el('h1','',fmt(w.temp)+' °C · Bách Khoa'),el('p','',(w.old?'Dữ liệu cũ · ':'')+(w.fallback?'Bản lưu · ':'')+'Cập nhật '+viTime(w.updated)),
    el('p','','Độ ẩm '+w.humidity+'% · Gió '+fmt(w.wind)+' km/h'),

@@ -38,6 +38,8 @@ Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). N�
 
 ## Ba chế độ hiển thị
 
+Khi máy chủ không lấy được thời tiết (thường gặp trên máy chủ miễn phí dùng chung IP), trình duyệt tự gọi Open-Meteo.
+
 Hai chế độ dữ liệu thực tế và phát lại được tách bạch rõ bằng nhãn trên thanh chọn chế độ, **không trộn số liệu trên cùng một thẻ**:
 
 1. **Hiện tại (dữ liệu thời tiết thật)**: Máy chủ gọi Open-Meteo Forecast API cho tọa độ `21.005, 105.845` (`Asia/Bangkok`), lưu đệm 10 phút tại `weather-cache.json`, timeout 5 giây. Khi lỗi mạng sẽ dùng bản đã lưu và ghi giờ cập nhật; quá 2 giờ gắn nhãn `Dữ liệu cũ`. Hiển thị thời tiết hiện tại, mưa 1/3/24 giờ qua, dự báo 48 giờ tới và mức tham khảo cấp khu vực. **Không hiển thị độ sâu cm**; khi không có mưa lớn ghi `"Chưa có tín hiệu mưa lớn"` (không ghi `"an toàn"`).
