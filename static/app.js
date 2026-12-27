@@ -166,6 +166,7 @@ function renderZone(card,z,i){
  node('.depth').textContent=fmt(z.depth)+' cm'
  node('.state').textContent=z.state
  node('.state').classList.toggle('wet',wet)
+ node('.badge').hidden=wet
  node('.badge').textContent=z.risk<0?'Chưa rõ':'Nguy cơ '+cfg.levels[z.risk].toLowerCase()
  node('.trend').textContent=z.trend+' · '+(z.minute==null?'Chưa có số đo':'Cập nhật phút '+z.minute)
  node('.quality').textContent=[z.data!=='Bình thường'?z.data:'',z.low?'Tin cậy thấp':'',z.votes===1?'1 phản ánh · 1/2 thiết bị xác nhận':z.votes?z.votes+' phản ánh':''].filter(Boolean).join(' · ')
@@ -181,13 +182,14 @@ function renderZone(card,z,i){
 }
 const isUnmonitored=r=>r&&r.score==null&&!r.blocked&&r.reasons.includes('Chưa có dữ liệu ngập trên tuyến này')
 const routePlace=r=>r.name.replace(/^Qua /,'')
+const mins=v=>'khoảng '+Math.round(v).toLocaleString('vi-VN')+' phút'
 function renderRoute(card,r,i){
  const best=i===data.best
  const alt=isUnmonitored(r)
  card.setAttribute('aria-pressed',i===(selected??data.best))
  card.className='route '+(best?'l0':r.blocked?'l2':'l-1')
  card.querySelector('.badge').textContent=best?'Đề xuất':r.blocked?'Loại tuyến':alt?'Tuyến thay thế, chưa có dữ liệu ngập':r.score==null?'Chưa xếp hạng':'Thay thế'
- card.querySelector('.details').textContent=r.minutes+' phút đi · '+(alt?'Chưa có dữ liệu ngập':'Chi phí '+fmt(r.score))
+ card.querySelector('.details').textContent=mins(r.minutes)+' đi · '+(alt?'Chưa có dữ liệu ngập':'Chi phí '+fmt(r.score))
  card.querySelector('p').textContent=r.reasons.join(' / ')
 }
 function panel(){
@@ -200,10 +202,10 @@ function panel(){
  const danger=wet.length?wet:high
  const summary=danger.length>1?danger.length+' vùng':shortNames[data.zones.indexOf(danger[0])]
  $('title').textContent=route?(best?'Đề xuất: '+best.name:blocked.length?'Tránh '+blockedNames:'Chưa đủ căn cứ để đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
- $('subtitle').textContent=route?(best?best.minutes+' phút đi · Chi phí thấp nhất khi khởi hành ngay':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có dữ liệu ngập).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
+ $('subtitle').textContent=route?(best?mins(best.minutes)+' đi · Chi phí thấp nhất khi khởi hành ngay':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có dữ liệu ngập).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
   wet.length?'Nước chưa rút · Theo dõi 15 phút tới':high.length?'Nguy cơ cao trong 15 phút tới':data.zones.some(z=>z.risk<0)?'Thiếu dữ liệu dự báo 15 phút tới':'Chưa có cảnh báo cao trong 15 phút tới'
  $('suggest').hidden=route
- $('suggest').querySelector('span').textContent=best?'Đề xuất: '+best.name+' · '+best.minutes+' phút':blocked.length?'Tránh '+blockedNames+(alt?' · Xem tuyến thay thế':' · Xem tuyến'):'Chưa đủ căn cứ để đề xuất · Xem tuyến'
+ $('suggest').querySelector('span').textContent=best?'Đề xuất: '+best.name+' · '+mins(best.minutes):blocked.length?'Tránh '+blockedNames+(alt?' · Xem tuyến thay thế':' · Xem tuyến'):'Chưa đủ căn cứ để đề xuất · Xem tuyến'
  if(!$('cards').childElementCount)buildCards()
  const cards=$('cards')
  if(route){
@@ -262,6 +264,7 @@ function syncMode(){
  if(event){
   $('fact').append(el('strong','',event.tram+' · '+event.luong_mua_mm+' mm'),el('p','',event.tu_luc.slice(11)+'–'+event.den_luc.slice(11)+' · '+event.minutes+' phút'),
    link(event.url,'Thực tế ghi nhận'),el('p','',event.thuc_te_ghi_nhan))
+  if(event.tu_luc.startsWith('2025-09-30'))$('fact').append(el('p','warn-note','Lưu ý: tổng mưa giữa các nguồn không thống nhất, mô hình chưa được kiểm chứng với mưa cực lớn, không dùng con số này làm độ sâu thực tế.'))
  }
 }
 $('mode').onchange=()=>{

@@ -10,7 +10,7 @@ def fetch(q):
                 if raw.startswith(b'\x1f\x8b'): raw=gzip.decompress(raw)
                 return json.loads(raw)['elements']
         except Exception as e:print(host,e,flush=True)
-    raise RuntimeError('KhÃ´ng láº¥y Ä‘Æ°á»£c dá»¯ liá»‡u')
+    raise RuntimeError('Không lấy được dữ liệu')
 
 def build():
     features={}

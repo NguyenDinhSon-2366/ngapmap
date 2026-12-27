@@ -39,16 +39,26 @@ function paint(){
    ctx.strokeStyle=rank===5?'#fff9e9':'#fff'
    ctx.lineWidth=[1.1,2.7,4.6][rank-3]*Math.max(.68,2**(z-14))
    ctx.stroke()
-   if(n&&n.length<25&&z>=18-rank&&!seen.has(n)){
-    const [x,y]=pts[Math.floor(pts.length/2)],u=X(x),v=Y(y)
-    if(u>42&&u<w-42&&v>25&&v<h-20){labels.push([n,u,v]);seen.add(n)}
+   if(n&&n.length<25&&!seen.has(n)){
+    const alley=/^(Ngõ|Ngách|Hẻm)\b/i.test(n)
+    if((alley&&z>=16)||(!alley&&z>=18-rank)){
+     const [x,y]=pts[Math.floor(pts.length/2)],u=X(x),v=Y(y)
+     if(u>42&&u<w-42&&v>25&&v<h-20){labels.push([n,u,v,alley?0:rank]);seen.add(n)}
+    }
    }
   }
  }
  const occupied=[]
+ for(const m of markers){
+  const pt=map.latLngToContainerPoint(m.marker.getLatLng())
+  const off=parseFloat(m.target.style.getPropertyValue('--offset'))||0
+  const mx=pt.x-off
+  occupied.push([mx,pt.y],[mx,pt.y-42])
+ }
+ labels.sort((a,b)=>b[3]-a[3])
  ctx.font='600 12px Be Vietnam Pro, sans-serif';ctx.textAlign='center';ctx.strokeStyle='white';ctx.lineWidth=3;ctx.fillStyle='#51615c'
- for(const [name,x,y] of labels.reverse()){
-  if(occupied.some(([u,v])=>Math.abs(u-x)<133&&Math.abs(v-y)<40))continue
+ for(const [name,x,y] of labels){
+  if(occupied.some(([u,v])=>Math.abs(u-x)<120&&Math.abs(v-y)<38))continue
   occupied.push([x,y]);const s=name.replace(/^(Phố|Đường) /,'')
   ctx.strokeText(s,x,y);ctx.fillText(s,x,y)
  }
@@ -68,7 +78,7 @@ function spread(){
   m.target.classList.toggle('compact',map.getSize().x<700||map.getZoom()<14)
  }
 }
-map.on('moveend resize',()=>{paint();spread()})
+map.on('moveend resize',()=>{spread();paint()})
 async function background(){
  message('base')
  try{

@@ -277,6 +277,7 @@ th{background:var(--bg);font-size:var(--sm)}td:first-child{text-align:left;font-
 .hourly i{background:var(--water);width:22px;border-radius:4px}
 #weather button{background:var(--mint)}
 #trip,#fact:not(:empty){padding-block:10px;border-bottom:1px solid var(--line)}
+.warn-note{color:var(--warn);font-weight:600;margin-top:6px}
 .live #summary,.live #details,.live footer,.live .legend,.story #modebar select,.story #search,.story #trip{display:none}
 #title{overflow-wrap:anywhere}
 @media(max-width:920px){

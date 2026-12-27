@@ -63,7 +63,7 @@ def routes():
                 roads.append((p['n'],f['geometry']['coordinates']))
     result=[]
     for i,d in [(17,'Thanh Nhàn'),(0,'Vĩnh Tuy')]:
-        url,raw=json.loads((ROOT/'work'/f'osrm{i}.json').read_text())
+        url,raw=json.loads((ROOT/'data'/f'osrm{i}.json').read_text('utf8'))
         paths=[]
         for idx,r in enumerate(raw['routes']):
             xy=r['geometry']['coordinates']
