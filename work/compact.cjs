@@ -33,7 +33,7 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
    await p.waitForSelector('.dot')
    await p.evaluate(()=>document.fonts.ready)
    assert.equal(await p.locator('.pin').count(),6)
-   if(await check('.leaflet-marker-icon #home #plus #minus #title #suggest #handle #play #minute [data-tab] #demo')){
+   if(await check('.leaflet-marker-icon:not(.record) #home #plus #minus #title #suggest #handle #play #minute [data-tab] #demo')){
     await p.click('#plus')
     await p.click('#home')
     await p.locator('.leaflet-marker-icon').first().click()

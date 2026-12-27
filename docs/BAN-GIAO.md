@@ -3,16 +3,17 @@
 ## 1. Các hạng mục đã hoàn thành
 
 - **Bản đồ cả Hà Nội**: Lớp ô bản đồ OpenStreetMap (cần mạng) đặt trên nền lưu sẵn. Mất mạng thì tự quay về nền lưu sẵn. Bài thử: `work/tiles.cjs`.
+- **9 điểm lịch sử**: Hiện từ `data/diem_lich_su.csv`, bấm vào để xem ngày và nguồn. Không ảnh hưởng mô phỏng và kết quả RQ1–RQ3.
 - **Bản đồ thật ngoại tuyến (WGS84)**: Chuyển từ nền SVG `CRS.Simple` sang GeoJSON rút gọn từ OpenStreetMap (`static/hanoi.geojson`, khung `20.990–21.022`, `105.835–105.882`), hỗ trợ tìm tên đường không dấu, định vị GPS cục bộ, ưu tiên hiển thị tên đường chính (chỉ hiện ngõ/ngách từ mức phóng 16) và tránh nhãn đường nằm dưới nhãn 6 điểm theo dõi. Đã xóa `static/map.svg` không còn sử dụng.
 - **6 điểm theo dõi & 5 trận mưa lịch sử**: Dữ liệu kiểm định đầu vào trong `data/*.csv` (`diem_ban_do.csv`, `tran_mua_phat_lai.csv`, `diem_ngap.csv`, `mua_do_duoc.csv`, `nguong_cong_bo.csv`, `mua-da-doi-chieu.csv`). Di chuyển `osrm17.json` và `osrm0.json` vào `data/` để tái tạo được `data/routes.json` độc lập trên máy khác.
 - **Tách bạch hai chế độ dữ liệu**: Chế độ **Hiện tại** gọi Open-Meteo có lưu đệm 10 phút (`weather.py`, không hiện độ sâu cm, không ghi "an toàn") và chế độ **Phát lại trận mưa** (5 trận, tổng mưa theo nguồn, phân bố từng phút và độ sâu là mô phỏng). Ghi chú cảnh báo trực tiếp tại trận 30/9/2025 (420 mm).
 - **Sửa lỗi chọn tuyến thiếu điểm theo dõi**:
-  - Tuyến không đi qua điểm theo dõi nào (`visits = []`) trả `score = None` và lý do `"Chưa có dữ liệu ngập trên tuyến này"`, không bao giờ được chọn làm `Đề xuất` và không so chi phí với tuyến có dữ liệu.
+  - Tuyến không đi qua điểm theo dõi nào (`visits = []`) trả `score = None` và lý do `"Chưa có điểm theo dõi trên tuyến này"`, không bao giờ được chọn làm `Đề xuất` và không so chi phí với tuyến có dữ liệu.
   - Đặt tên tuyến theo đường chính từ OSM (`Qua Trần Khát Chân`), bỏ tên `"Qua tuyến ngoài điểm đo"`.
-  - Khi tuyến có dữ liệu bị loại vì ngập, tiêu đề hiển thị `"Tránh Bạch Mai"` / `"Tránh Minh Khai"` kèm `"Tuyến thay thế, chưa có dữ liệu ngập"`, không dùng từ `"an toàn"` hay `"nên đi"`. Khi mọi tuyến không đánh giá được, ghi `"Chưa đủ căn cứ để đề xuất"`.
+  - Khi tuyến có dữ liệu bị loại vì ngập, tiêu đề hiển thị `"Tránh Bạch Mai"` / `"Tránh Minh Khai"` kèm `"Tuyến thay thế, chưa có điểm theo dõi"`, không dùng từ `"an toàn"` hay `"nên đi"`. Khi mọi tuyến không đánh giá được, ghi `"Chưa đủ căn cứ để đề xuất"`.
   - Khi tuyến có chi phí thấp nhất đi qua điểm có nguy cơ cao trong 15 phút tới, web ghi `"Cân nhắc tránh Bạch Mai"` thay cho `"Đề xuất"`. Chi phí và kết quả RQ3 không đổi.
   - Làm tròn thời gian di chuyển theo định dạng tiếng Việt (`khoảng 4 phút`, `khoảng 6 phút`). Thẻ điểm đang ngập chỉ hiện `"Đang ngập"`, không hiện kèm `"Nguy cơ vừa"`.
-  - Cập nhật cảnh 3 của chế độ Demo 90 giây (`scenario = 11`, `seed = 30`, 6 mốc `[0, 42, 45, 62, 120, 179]` tính từ dữ liệu): `"Nguy cơ trên tuyến tăng"`, hiện tuyến thay thế kèm lưu ý chưa có dữ liệu ngập.
+  - Cập nhật cảnh 3 của chế độ Demo 90 giây (`scenario = 11`, `seed = 30`, 6 mốc `[0, 42, 45, 62, 120, 179]` tính từ dữ liệu): `"Nguy cơ trên tuyến tăng"`, hiện tuyến thay thế kèm lưu ý chưa có điểm theo dõi.
   - Sửa lỗi hỏng mã tiếng Việt trong `fetch_map.py`.
   - Chạy lại `study.py` sau khi sửa `choose()` và `study.picks()` để cập nhật `docs/study/b2.csv`, `docs/study/rq3.csv` và `static/study.json`.
 
@@ -90,5 +91,5 @@
 
 - Chưa có cảm biến đo mực nước và đo mưa thực địa tại 6 điểm; chưa thể khẳng định độ chính xác dự báo ngoài đời thực.
 - Mô hình hai bể chưa được kiểm chứng với mưa cực lớn (như trận 30/9/2025 ghi 420 mm, mô phỏng ra tới ~129 cm và tổng mưa giữa các nguồn báo chí không thống nhất).
-- Chưa có dữ liệu ngập cho các tuyến ngoài 6 điểm theo dõi (`Qua Trần Khát Chân`).
+- Chưa có điểm theo dõi cho các tuyến ngoài 6 điểm theo dõi (`Qua Trần Khát Chân`).
 - Chưa có thử nghiệm người dùng thực tế ngoài đường bằng điện thoại di động.

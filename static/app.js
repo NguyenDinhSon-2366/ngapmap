@@ -43,6 +43,13 @@ function initMap(){
   target.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sources(i)}}
   markers.push({body,value,target,marker})
  })
+ cfg.records.forEach((p,i)=>{
+  const flooded=p.loai==='ngap'
+  const marker=L.marker([+p.vi_do,+p.kinh_do],{icon:L.divIcon({html:el('i'),className:'record '+p.loai,iconSize:[44,44]}),zIndexOffset:-1000,
+   title:p.ten+' · '+(flooded?'Từng ngập':'Từng được cảnh báo')+' · Chưa có điểm theo dõi'})
+  marker.addTo(map).on('click',()=>sources(cfg.locations.length+i))
+  marker.getElement().onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sources(cfg.locations.length+i)}}
+ })
  spread()
 }
 function drawMap(){
@@ -180,7 +187,7 @@ function renderZone(card,z,i){
   b.classList.toggle('pending',report?.payload.zone===i&&report.payload.flooded===!k)
  })
 }
-const isUnmonitored=r=>r&&r.score==null&&!r.blocked&&r.reasons.includes('Chưa có dữ liệu ngập trên tuyến này')
+const isUnmonitored=r=>r&&r.score==null&&!r.blocked&&r.reasons.includes('Chưa có điểm theo dõi trên tuyến này')
 const routePlace=r=>r.name.replace(/^Qua /,'')
 const mins=v=>'khoảng '+Math.round(v).toLocaleString('vi-VN')+' phút'
 function renderRoute(card,r,i){
@@ -188,9 +195,9 @@ function renderRoute(card,r,i){
  const alt=isUnmonitored(r)
  card.setAttribute('aria-pressed',i===(selected??data.best))
  card.className='route '+(best?(r.high?'l1':'l0'):r.blocked?'l2':'l-1')
- card.querySelector('.badge').textContent=best?(r.high?'Nguy cơ cao':'Đề xuất'):r.blocked?'Loại tuyến':alt?'Tuyến thay thế, chưa có dữ liệu ngập':r.score==null?'Chưa xếp hạng':'Thay thế'
- card.querySelector('.details').textContent=mins(r.minutes)+' đi · '+(alt?'Chưa có dữ liệu ngập':'Chi phí '+fmt(r.score))
- card.querySelector('p').textContent=r.reasons.join(' / ')
+ card.querySelector('.badge').textContent=best?(r.high?'Nguy cơ cao':'Đề xuất'):r.blocked?'Loại tuyến':alt?'Tuyến thay thế, chưa có điểm theo dõi':r.score==null?'Chưa xếp hạng':'Thay thế'
+ card.querySelector('.details').textContent=mins(r.minutes)+' đi · '+(alt?'Chưa có điểm theo dõi':'Chi phí '+fmt(r.score))
+ card.querySelector('p').textContent=[...r.reasons,...cfg.records.filter(p=>alt&&p.loai==='ngap'&&p.ten===routePlace(r)).map(p=>p.ghi_chu)].join(' · ')
 }
 function panel(){
  const route=tab==='routes',best=data.routes[data.best]
@@ -198,14 +205,14 @@ function panel(){
  const alt=data.routes.find(isUnmonitored)
  const caution=best?.high
  const avoid=caution?'Cân nhắc tránh '+routePlace(best):''
- const other=alt?' Tuyến thay thế: '+alt.name+' (chưa có dữ liệu ngập).':''
+ const other=alt?' Tuyến thay thế: '+alt.name+' (chưa có điểm theo dõi).':''
  const blockedNames=blocked.map(routePlace).join(', ')
  const wet=data.zones.filter(z=>z.state==='Đang ngập')
  const high=data.zones.filter(z=>z.risk===2)
  const danger=wet.length?wet:high
  const summary=danger.length>1?danger.length+' vùng':shortNames[data.zones.indexOf(danger[0])]
  $('title').textContent=route?(caution?avoid:best?'Đề xuất: '+best.name:blocked.length?'Tránh '+blockedNames:'Chưa đủ căn cứ để đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
- $('subtitle').textContent=route?(caution?'Nguy cơ ngập cao trong 15 phút tới.'+other:best?mins(best.minutes)+' đi · Chi phí thấp nhất khi khởi hành ngay':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có dữ liệu ngập).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
+ $('subtitle').textContent=route?(caution?'Nguy cơ ngập cao trong 15 phút tới.'+other:best?mins(best.minutes)+' đi · Chi phí thấp nhất khi khởi hành ngay':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có điểm theo dõi).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
   wet.length?'Nước chưa rút · Theo dõi 15 phút tới':high.length?'Nguy cơ cao trong 15 phút tới':data.zones.some(z=>z.risk<0)?'Thiếu dữ liệu dự báo 15 phút tới':'Chưa có cảnh báo cao trong 15 phút tới'
  $('suggest').hidden=route
  $('suggest').querySelector('span').textContent=caution?avoid+' · Nguy cơ cao':best?'Đề xuất: '+best.name+' · '+mins(best.minutes):blocked.length?'Tránh '+blockedNames+(alt?' · Xem tuyến thay thế':' · Xem tuyến'):'Chưa đủ căn cứ để đề xuất · Xem tuyến'
@@ -347,8 +354,8 @@ function step(index){
  const texts=[
   'Mưa mô phỏng đạt '+fmt(data.rain)+' mm/phút. Chưa ghi nhận vùng nào ngập.',
   name+' có nguy cơ ngập cao trong 15 phút tới. Mực nước hiện tại '+fmt(area.depth)+' cm.',
-  'Nguy cơ trên '+name+' tăng khi xe tới, hiện tuyến thay thế '+(alt?alt.name+' (chưa có dữ liệu ngập).':'khác.'),
-  name+' ngập '+fmt(area.depth)+' cm. Loại tuyến qua '+shortNames[z]+(alt?'. Tuyến thay thế '+alt.name+' chưa có dữ liệu ngập.':'.'),
+  'Nguy cơ trên '+name+' tăng khi xe tới, hiện tuyến thay thế '+(alt?alt.name+' (chưa có điểm theo dõi).':'khác.'),
+  name+' ngập '+fmt(area.depth)+' cm. Loại tuyến qua '+shortNames[z]+(alt?'. Tuyến thay thế '+alt.name+' chưa có điểm theo dõi.':'.'),
   name+' còn ngập '+fmt(area.depth)+' cm. Cảnh báo vẫn được giữ.',
   'Nước đã rút tại '+name+'. Hệ thống đã báo trước '+(times[3]-times[1])+' phút.'
  ]

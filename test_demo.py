@@ -89,7 +89,7 @@ def test_arrival_and_flood():
     wet['dry']=14
     r=choose([other,other,wet])
     assert r['best'] is None and 'kiểm tra lại' in r['routes'][0]['reasons'][0]
-    assert r['routes'][1]['score'] is None and 'Chưa có dữ liệu ngập trên tuyến này' in r['routes'][1]['reasons'][0]
+    assert r['routes'][1]['score'] is None and 'Chưa có điểm theo dõi trên tuyến này' in r['routes'][1]['reasons'][0]
 
 
 def test_high_risk_route_is_flagged():
@@ -99,6 +99,12 @@ def test_high_risk_route_is_flagged():
     assert choose([zone(.99)], routes)['routes'][0]['high'] is False
 
 
+def test_history_points_have_sources_but_no_simulation():
+    import sources as src
+    assert len(src.records) == 9 and len(c.ZONES) == 6
+    assert not {p['ten'] for p in src.records} & {p['ten'] for p in src.points}
+
+
 def test_unmonitored_route_never_best():
     ok = dict(data='Bình thường',state='Chưa ghi nhận',indices=[.1]*15)
     wet = dict(data='Bình thường',state='Đang ngập',indices=[1.2]*15,dry=None,retreat=15)
@@ -106,7 +112,7 @@ def test_unmonitored_route_never_best():
     routes = [('Tuyến có điểm', 8.0, [(0, 2)], []), ('Tuyến không điểm', 3.0, [], [])]
     r_ok = choose([ok], routes)
     assert r_ok['best'] == 0 and r_ok['routes'][1]['score'] is None
-    assert r_ok['routes'][1]['reasons'] == ['Chưa có dữ liệu ngập trên tuyến này']
+    assert r_ok['routes'][1]['reasons'] == ['Chưa có điểm theo dõi trên tuyến này']
     r_wet = choose([wet], routes)
     assert r_wet['best'] is None and r_wet['routes'][0]['blocked'] and r_wet['routes'][1]['score'] is None
     assert choose([miss], routes)['best'] is None

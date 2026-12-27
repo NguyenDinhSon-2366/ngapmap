@@ -167,7 +167,7 @@ def routes(data=Depends(snapshot)):
 def settings():
     return dict(storyScenario=c.STORY_SCENARIO,storySeed=c.STORY_SEED,stepSeconds=c.STEP_SECONDS,
                 flood=c.FLOOD, horizon=c.H, scenarios=c.SCENARIOS,seed=c.DEMO_SEED,minute=c.DEMO_MINUTE,maxSeed=c.MAX_SEED,
-                levels=c.LEVELS,points=c.POINTS,penalty=c.PENALTY, events=src.events,locations=src.points,destinations=[d['name'] for d in c.DESTINATIONS])
+                levels=c.LEVELS,points=c.POINTS,penalty=c.PENALTY, events=src.events,locations=src.points,records=src.records,destinations=[d['name'] for d in c.DESTINATIONS])
 
 
 @app.get('/api/sources')

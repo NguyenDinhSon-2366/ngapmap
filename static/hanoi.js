@@ -71,6 +71,7 @@ function paint(){
 }
 function spread(){
  if(!markers.length)return
+ $('map').classList.toggle('far',map.getZoom()<14)
  const placed=[]
  for(const i of [0,1,2,3,4,5]){
   const m=markers[i],pt=map.latLngToContainerPoint(m.marker.getLatLng())
@@ -133,11 +134,15 @@ async function sources(index){
  try{
   sourceData??=await get('/api/sources')
   box.replaceChildren()
-  const p=cfg.locations[index]
+  const p=[...cfg.locations,...cfg.records][index]
   const add=(tag,text)=>box.append(el(tag,'',text))
   if(p){
    add('h2',p.ten)
-   add('p',p.trang_thai==='nguồn yếu'?'Nguồn chưa chắc chắn':'Tọa độ gần đúng · '+p.ngay_ghi_nhan)
+   if(p.loai){
+    add('p',(p.loai==='ngap'?'Từng ghi nhận ngập':'Từng được cảnh báo, chưa có tin ghi nhận ngập')+' · Vị trí gần đúng theo tên phố')
+    if(p.ghi_chu)add('p',p.ghi_chu)
+    add('p','Chưa có điểm theo dõi, nên không có độ sâu và nguy cơ mô phỏng.')
+   }else add('p',p.trang_thai==='nguồn yếu'?'Nguồn chưa chắc chắn':'Tọa độ gần đúng · '+p.ngay_ghi_nhan)
    box.append(link(p.url,'Nguồn vị trí và ghi nhận'))
    add('p','Các bản tin cùng đường có thể thuộc đoạn khác.')
   }else{
@@ -163,7 +168,7 @@ async function sources(index){
   }
   add('h2','Lịch sử theo nguồn')
   for(const r of sourceData.history){
-   if(p&&!['Minh Khai','Mạc Thị Bưởi','Bạch Mai|Thanh Nhàn','Bà Triệu','Hàng Chuối','Đại Cồ Việt|Giải Phóng'][index].split('|').some(x=>r.ten_duong.includes(x)))continue
+   if(p&&!['Minh Khai','Mạc Thị Bưởi','Bạch Mai|Thanh Nhàn','Bà Triệu','Hàng Chuối','Đại Cồ Việt|Giải Phóng',...cfg.records.map(r=>r.ten)][index].split('|').some(x=>r.ten_duong.includes(x)))continue
    const kind={ngap:'Ghi nhận ngập',nguy_co:'Cảnh báo trước',dong_nuoc:'Dềnh nước'}[r.loai]
    box.append(link(r.url,(r.ngay||'Chưa rõ ngày')+' · '+kind+' · '+r.ten_diem+(r.do_sau_cm?(r.loai==='nguy_co'?' · Dự báo ':' · Theo tin ')+r.do_sau_cm+' cm':'')))
   }

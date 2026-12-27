@@ -13,7 +13,7 @@ const assert=require('node:assert/strict')
   const seen=new Set()
   async function inspect(){
    await p.waitForTimeout(260)
-   for(const node of await p.locator('button:visible:not(:disabled),summary:visible,select:visible,input:visible,.leaflet-marker-icon[role=button]:visible').all()){
+   for(const node of await p.locator('button:visible:not(:disabled),summary:visible,select:visible,input:visible,.leaflet-marker-icon[role=button]:not(.record):visible').all()){
     await node.scrollIntoViewIfNeeded()
     const report=await node.evaluate(n=>{
       const r=n.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2

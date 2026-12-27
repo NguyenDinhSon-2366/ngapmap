@@ -31,7 +31,8 @@ Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). N�
   5. `4` — Hàng Chuối
   6. `5` — Đại Cồ Việt - Giải Phóng (**Nguồn chưa chắc chắn**, không gọi là điểm hay ngập)
 - **Tuyến đường OSRM**: Hai điểm đến từ cổng Bách Khoa là **Thanh Nhàn** (`Qua Bạch Mai` qua điểm 2; `Qua Trần Khát Chân` không đi qua điểm theo dõi) và **Vĩnh Tuy** (`Qua Trần Khát Chân` không đi qua điểm theo dõi; `Qua Minh Khai` qua điểm 0). Thời gian đi tính theo ô tô từ OSRM, chưa tính kẹt xe. File gốc `data/osrm17.json` và `data/osrm0.json` lưu trong `data/`; chạy `.\.venv\Scripts\python.exe sources.py` để tạo lại `data/routes.json`.
-- **Nguyên tắc tuyến thiếu điểm theo dõi**: Tuyến không đi qua điểm theo dõi nào có `score = None` với lý do `"Chưa có dữ liệu ngập trên tuyến này"`, **không bao giờ** là `Đề xuất` và không so chi phí với tuyến có dữ liệu. Khi tuyến có dữ liệu bị loại vì ngập, giao diện cảnh báo `"Tránh <tên điểm>"` và hiển thị tuyến còn lại như `"Tuyến thay thế, chưa có dữ liệu ngập"`. Khi mọi tuyến đều không đánh giá được, hiển thị `"Chưa đủ căn cứ để đề xuất"`.
+- **9 điểm lịch sử** (`data/diem_lich_su.csv`): 3 nơi báo chí từng ghi nhận ngập (ô vuông đặc) và 6 nơi từng được cảnh báo (ô vuông rỗng). Vị trí gần đúng theo tên phố, chỉ có ngày và nguồn. Không có độ sâu mô phỏng, không tham gia tính nguy cơ, chi phí tuyến hay thí nghiệm. Hiện khi bản đồ đủ gần (mức phóng từ 14), được ẩn khi chạy demo.
+- **Nguyên tắc tuyến thiếu điểm theo dõi**: Tuyến không đi qua điểm theo dõi nào có `score = None` với lý do `"Chưa có điểm theo dõi trên tuyến này"`, **không bao giờ** là `Đề xuất` và không so chi phí với tuyến có dữ liệu. Khi tuyến có dữ liệu bị loại vì ngập, giao diện cảnh báo `"Tránh <tên điểm>"` và hiển thị tuyến còn lại như `"Tuyến thay thế, chưa có điểm theo dõi"`. Khi mọi tuyến đều không đánh giá được, hiển thị `"Chưa đủ căn cứ để đề xuất"`.
 
 ## Ba chế độ hiển thị
 
@@ -56,7 +57,7 @@ Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), the
 |---|---|---|
 | 1 | 0 | Mưa mô phỏng bắt đầu (`0,55 mm/phút`), chưa có vùng nào ngập. |
 | 2 | 42 | Bạch Mai - Thanh Nhàn có cảnh báo sớm nguy cơ cao trong 15 phút tới (`1,9 cm`). |
-| 3 | 45 | Nguy cơ trên tuyến qua Bạch Mai tăng (chi phí từ `5,95` lên `11,95`), hiện tuyến thay thế `Qua Trần Khát Chân` (chưa có dữ liệu ngập). |
+| 3 | 45 | Nguy cơ trên tuyến qua Bạch Mai tăng (chi phí từ `5,95` lên `11,95`), hiện tuyến thay thế `Qua Trần Khát Chân` (chưa có điểm theo dõi). |
 | 4 | 62 | Bạch Mai - Thanh Nhàn ngập (`10,1 cm`), loại tuyến qua Bạch Mai. |
 | 5 | 120 | Mưa tạm tạnh (`0 mm/phút`), nước vẫn còn (`19,3 cm`), cảnh báo được giữ nguyên. |
 | 6 | 179 | Nước đã rút (`5,4 cm`), hiển thị số phút đã báo trước (`20 phút`). |

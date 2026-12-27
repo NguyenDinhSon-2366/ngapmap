@@ -22,15 +22,18 @@ def rows(name):
 
 points=rows('diem_ban_do')
 history=rows('diem_ngap')
+records=rows('diem_lich_su')
 events=rows('tran_mua_phat_lai')
 measured=rows('mua_do_duoc')
 limits=rows('nguong_cong_bo')
 comparison=rows('mua-da-doi-chieu')
 if (len(points),len(events),len(history))!=(6,5,44):raise ValueError('Thiếu dữ liệu')
-for p in points:
+for p in points+records:
     if not p['ten'] or not 20.990<=float(p['vi_do'])<=21.022 or not 105.835<=float(p['kinh_do'])<=105.882:raise ValueError(p)
 for r in history:
     if r['loai'] not in ('ngap','dong_nuoc','nguy_co'):raise ValueError(r)
+for p in records:
+    if p['loai'] not in {r['loai'] for r in history if r['ten_duong']==p['ten']}:raise ValueError(p)
 for r in limits:
     if not (2000<=int(r['nam'])<=2100 and 0<int(r['thoi_luong_phut'])<=4320 and re.fullmatch(r'[<>]?=?\d+(-\d+)?',r['luong_mua_mm'])):raise ValueError(r)
 for e in events:

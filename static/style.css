@@ -343,3 +343,10 @@ th{background:var(--bg);font-size:var(--sm)}td:first-child{text-align:left;font-
  .story #geo,.story #geo.routing{--sheet:206px}
  .story #storyText{min-height:0}
 }
+
+.leaflet-marker-icon.record{display:grid;place-items:center}
+.record i{width:16px!important;height:16px!important;border-radius:4px!important;border:3px solid #44566b;background:#fff!important;transform:none!important}
+.record.ngap i{background:#44566b!important;box-shadow:0 0 0 2px #fff}
+.legend .record i{width:12px!important;height:12px!important}
+.story .record,.far .record{display:none}
+@media(max-width:920px){.legend .record{display:none}}

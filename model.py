@@ -194,7 +194,7 @@ def choose(zones, routes_config=c.ROUTES):
     for name,travel,visits,path in routes_config:
         reasons,points,blocked,high = [],[],False,False
         if not visits:
-            reasons.append('Chưa có dữ liệu ngập trên tuyến này')
+            reasons.append('Chưa có điểm theo dõi trên tuyến này')
         for z,eta in visits:
             zone = zones[z]
             label = c.ZONES[z][0]
