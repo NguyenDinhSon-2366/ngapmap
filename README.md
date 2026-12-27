@@ -1,107 +1,101 @@
-# NgậpMap — dự báo nguy cơ ngập cục bộ
+# NgậpMap — dự báo nguy cơ ngập cục bộ và hỗ trợ chọn tuyến xe máy
 
-Demo sinh viên dùng **dữ liệu mô phỏng**. Ba điểm, vị trí đường và tuyến xe máy ở Hà Nội chỉ minh họa. Không dùng để quyết định đi lại ngoài đời.
+Demo sinh viên cho khu vực **Bách Khoa – Hai Bà Trưng, Hà Nội** (6 điểm theo dõi, bản đồ OpenStreetMap ngoại tuyến, thời tiết Open-Meteo và phát lại 5 trận mưa lịch sử). Hệ thống **không có cảm biến đo ngập thật**; diễn biến mưa từng phút, độ sâu (cm) và tham số 6 bể chứa đều là **mô phỏng**. Không dùng để quyết định đi lại ngoài thực tế.
 
 ## Chạy trên Windows PowerShell
 
-Dùng Python 3.10 trở lên. Mở PowerShell trong thư mục chứa app.py. Cài một lần, không cần kích hoạt môi trường.
+Yêu cầu Python 3.10 trở lên. Mở PowerShell trong thư mục `NgapMap` (chứa `app.py`). Cài gói một lần:
 
 ~~~powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ~~~
 
-Chạy web bằng một lệnh.
+Chạy máy chủ web cục bộ:
 
 ~~~powershell
 .\.venv\Scripts\python.exe app.py
 ~~~
 
-Mở http://127.0.0.1:8000/ trong trình duyệt. Dừng bằng Ctrl+C. Nếu máy đã có đủ gói, có thể dùng trực tiếp `python app.py`. Không chạy hai máy chủ cùng cổng. FastAPI phục vụ cả giao diện và API. Leaflet 1.9.4, phông Be Vietnam Pro và nền SVG có sẵn trong static/, không cần kết nối mạng sau khi cài. Đây là sơ đồ địa phương theo hệ tọa độ phẳng CRS.Simple. Điểm và đường là các lớp riêng với nền.
+Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). Nếu cổng 8000 đang bận, đặt biến môi trường `$env:PORT=8041` trước khi chạy. FastAPI phục vụ cả giao diện tĩnh và API. Leaflet 1.9.4, phông chữ Be Vietnam Pro và nền bản đồ `static/hanoi.geojson` (hệ tọa độ **WGS84**, khung vĩ độ `20.990–21.022`, kinh độ `105.835–105.882`) được lưu cục bộ nên bản đồ, phát lại và chế độ demo chạy được khi không có Internet.
 
-## Trình diễn trước hội đồng
+## Bản đồ, điểm theo dõi và nguồn dữ liệu
 
-Nhấn **Xem demo** trên thanh đầu trang. Không cần cài Node.js để sử dụng web. Chế độ này tự phát sáu cảnh, mỗi cảnh khoảng 15 giây thực. Đồng hồ nhảy tới từng mốc quan sát được để rút gọn cả trận. Bấm nút tạm dừng, Bước sau hoặc Thoát. Phím Escape trở về màn hình và thời điểm trước khi trình diễn.
+- **Nền bản đồ**: Tạo một lần từ Overpass API bằng `fetch_map.py` (đọc `work/osm.json` nếu có) và lưu rút gọn vào `static/hanoi.geojson`. Web tự vẽ trên `<canvas>`, không gọi Overpass hay tải hàng loạt ô bản đồ khi chạy. Có tìm tên đường không phân biệt dấu và định vị GPS (chỉ xử lý trong trình duyệt). Luôn hiển thị `© OpenStreetMap contributors`.
+- **6 điểm theo dõi** (`data/diem_ban_do.csv`, chỉ số `zone` từ `0` đến `5`, tọa độ gần đúng):
+  1. `0` — Minh Khai (chân cầu Vĩnh Tuy)
+  2. `1` — Mạc Thị Bưởi
+  3. `2` — Bạch Mai - Thanh Nhàn
+  4. `3` — Ngã năm Bà Triệu - Nguyễn Du
+  5. `4` — Hàng Chuối
+  6. `5` — Đại Cồ Việt - Giải Phóng (**Nguồn chưa chắc chắn**, không gọi là điểm hay ngập)
+- **Tuyến đường OSRM**: Hai điểm đến từ cổng Bách Khoa là **Thanh Nhàn** (`Qua Bạch Mai` qua điểm 2; `Qua Trần Khát Chân` không đi qua điểm theo dõi) và **Vĩnh Tuy** (`Qua Trần Khát Chân` không đi qua điểm theo dõi; `Qua Minh Khai` qua điểm 0). Thời gian đi tính theo ô tô từ OSRM, chưa tính kẹt xe. File gốc `data/osrm17.json` và `data/osrm0.json` lưu trong `data/`; chạy `.\.venv\Scripts\python.exe sources.py` để tạo lại `data/routes.json`.
+- **Nguyên tắc tuyến thiếu điểm theo dõi**: Tuyến không đi qua điểm theo dõi nào có `score = None` với lý do `"Chưa có dữ liệu ngập trên tuyến này"`, **không bao giờ** là `Đề xuất` và không so chi phí với tuyến có dữ liệu. Khi tuyến có dữ liệu bị loại vì ngập, giao diện cảnh báo `"Tránh <tên điểm>"` và hiển thị tuyến còn lại như `"Tuyến thay thế, chưa có dữ liệu ngập"`. Khi mọi tuyến đều không đánh giá được, hiển thị `"Chưa đủ căn cứ để đề xuất"`.
 
-Trận minh họa dùng kịch bản 1, seed 30. Đây là trận được chọn có chủ đích, không dùng làm bằng chứng về độ chính xác. Web tính các mốc từ số đo, cảnh báo và tuyến đã xếp hạng. Đổi tham số mô phỏng cần kiểm tra lại test_replay. Các mốc của bản bàn giao như sau.
+## Ba chế độ hiển thị
 
-| Phút | Diễn biến |
-|---|---|
-| 5 | Bắt đầu mưa, chưa có vùng ngập. |
-| 9 | Nguyễn Trãi có cảnh báo sớm. |
-| 16 | Chi phí qua Nguyễn Trãi tăng. Hệ thống chuyển sang Láng Hạ. |
-| 24 | Ghi nhận nước ngập, loại tuyến qua Nguyễn Trãi. |
-| 27 | Mưa tạm tạnh sau đợt đầu, nước vẫn chưa rút. |
-| 138 | Xác nhận đã rút. Lần cảnh báo đầu cách lúc ngập 15 phút. |
+Hai chế độ dữ liệu thực tế và phát lại được tách bạch rõ bằng màu nền và nhãn thanh trạng thái, **không trộn số liệu trên cùng một thẻ**:
 
-Trên màn hình hẹp, chạm **Chi tiết** hoặc kéo tay nắm lên để xem các cột nước, phản ánh và tuyến. Kéo xuống, chạm Thu gọn hoặc dùng Escape để đóng. Thanh thời gian có nút làm lại, phát/dừng, thanh trượt và tốc độ. Chọn thanh trượt rồi dùng phím mũi tên để đi từng phút, Home và End để về đầu hoặc cuối. Các dấu chỉ xuất hiện khi đồng hồ đã đi qua lần đầu ghi nhận mưa, cảnh báo, ngập và rút ở một trong ba vùng. Khi tải lại trang, tab, kịch bản và seed được giữ trong phiên. Đồng hồ bắt đầu lại từ phút 0.
+1. **Hiện tại (dữ liệu thời tiết thật)**: Máy chủ gọi Open-Meteo Forecast API cho tọa độ `21.005, 105.845` (`Asia/Bangkok`), lưu đệm 10 phút tại `weather-cache.json`, timeout 5 giây. Khi lỗi mạng sẽ dùng bản đã lưu và ghi giờ cập nhật; quá 2 giờ gắn nhãn `Dữ liệu cũ`. Hiển thị thời tiết hiện tại, mưa 1/3/24 giờ qua, dự báo 48 giờ tới và mức tham khảo cấp khu vực. **Không hiển thị độ sâu cm**; khi không có mưa lớn ghi `"Chưa có tín hiệu mưa lớn"` (không ghi `"an toàn"`).
+2. **Phát lại trận mưa (5 trận trong `data/tran_mua_phat_lai.csv`)**: Tổng mưa và khoảng giờ lấy theo bản tin; phân bố mưa từng phút và độ sâu là mô phỏng, hiển thị kèm `"Thực tế ghi nhận"` để đối chiếu:
+   - `11` — 29/5/2022 (`104 mm`, 13:50–15:50, 120 phút, trạm 65 Vân Hồ III) — mặc định.
+   - `12` — 13/6/2022 (`96,3 mm`, 19:55–21:51, 116 phút, trạm 65 Vân Hồ).
+   - `13` — 25/7/2026 (`115,4 mm`, 04:30–06:30, 120 phút, phường Hai Bà Trưng).
+   - `14` — 10/7/2026 (`47,6 mm`, 16:45–18:00, 75 phút, Hai Bà Trưng).
+   - `15` — 30/9/2025 (`420 mm`, 11:30–17:30, 360 phút, phường Hai Bà Trưng) — có ghi chú cảnh báo trực tiếp: tổng mưa giữa các nguồn không thống nhất, mô hình chưa được kiểm chứng với mưa cực lớn, không dùng độ sâu mô phỏng (tới ~129 cm) làm độ sâu thực tế.
+3. **Mô phỏng (6 kịch bản giả định `1–6`)**: So sánh mô hình M0, M1, M2 và kiểm định bổ sung B2/RQ3.
 
-## Xem tự do
+## Trình diễn trước hội đồng (90 giây)
 
-- **Bản đồ** mở ở kịch bản cơ bản, seed 0, phút 75 của trận thứ 21. Ba vùng có ba mức nguy cơ khác nhau. Bấm vào điểm để xem vùng tương ứng. Dùng thanh thời gian để tới đầu trận hoặc theo dõi nước rút.
-- **Chọn tuyến** hiển thị ba đường từ A đến B. Bấm vào một dòng để tô đậm đường đó. Vùng đang ngập được loại khi còn mưa hoặc chưa tới lúc rút ước tính. Sau giờ rút dự kiến cần kiểm tra lại. Hệ thống bỏ qua tuyến thiếu căn cứ.
-- **Mô phỏng** cho phép đổi kịch bản hoặc nhập seed rồi bấm Áp dụng. Đổi tham số sẽ đưa thời gian về 0. Ba màn hình dùng chung đồng hồ. 1x là thời gian thực, 10x tiến một phút sau 6 giây, 60x tiến một phút mỗi giây. Trình duyệt dùng requestAnimationFrame để phát dữ liệu đã tải. Nên giữ tab ở tiền cảnh khi trình bày. Biểu đồ đường hiển thị số đo đến phút hiện tại. Bảng kết quả dùng 10 seed cố định của thí nghiệm, không phụ thuộc seed đang xem.
-- Mỗi phiên dùng mã session trong sessionStorage. Mã thiết bị lưu trong localStorage. Sau khi gửi phản ánh, ứng dụng tải lại trận của đúng phiên và giữ phút đang xem. Cơ sở dữ liệu SQLite dùng bảng session_reports riêng, giữ nguyên bảng cũ. Tại mỗi phút chỉ tính ý kiến mới nhất của từng thiết bị thuộc cùng phiên, kịch bản, seed và vùng trong 15 phút vừa qua. Hai phiên độc lập không cộng dồn phiếu. Vì một trình duyệt giữ một mã thiết bị, dùng kiểm thử API để minh họa xác nhận từ hai thiết bị trong cùng phiên. Mã ngẫu nhiên phục vụ mô phỏng, không xác minh danh tính.
-- Khi có lỗi, bấm Thử lại. Nền SVG và lớp điểm, tuyến độc lập. Nếu chưa có kết quả, chạy experiment.py ở PowerShell riêng rồi bấm Thử lại trong Mô phỏng. Tải lại trang khi mất máy chủ hoàn toàn cần chờ khởi động lại máy chủ.
+Nhấn **Xem demo** trên thanh đầu trang. Chế độ tự phát 6 cảnh, mỗi cảnh 15 giây thực (tổng ~90 giây), hỗ trợ Tạm dừng, Bước sau, Thoát và phím `Escape` để khôi phục trạng thái trước đó.
 
-## Kiểm định bổ sung cho buổi bảo vệ
+Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), theo dõi điểm **Bạch Mai - Thanh Nhàn** (`zone = 2`, điểm đến Thanh Nhàn). Các mốc được tính tự động từ dữ liệu dự báo và xếp hạng tuyến:
 
-Mở **Mô phỏng → Kiểm định 15 phút và hiệu quả chọn tuyến** bên dưới bảng M0/M1/M2. Web đọc kết quả có sẵn từ `static/study.json`. Kịch bản chọn trên web quyết định bảng hiển thị. Seed nhập để xem một trận riêng, không thay mẫu 10 seed của bảng tổng hợp.
+| Cảnh | Phút | Diễn biến |
+|---|---|---|
+| 1 | 0 | Mưa mô phỏng bắt đầu (`0,55 mm/phút`), chưa có vùng nào ngập. |
+| 2 | 42 | Bạch Mai - Thanh Nhàn có cảnh báo sớm nguy cơ cao trong 15 phút tới (`1,9 cm`). |
+| 3 | 45 | Nguy cơ trên tuyến qua Bạch Mai tăng (chi phí từ `5,95` lên `11,95`), hiện tuyến thay thế `Qua Trần Khát Chân` (chưa có dữ liệu ngập). |
+| 4 | 62 | Bạch Mai - Thanh Nhàn ngập (`10,1 cm`), loại tuyến qua Bạch Mai. |
+| 5 | 120 | Mưa tạm tạnh (`0 mm/phút`), nước vẫn còn (`19,3 cm`), cảnh báo được giữ nguyên. |
+| 6 | 179 | Nước đã rút (`5,4 cm`), hiển thị số phút đã báo trước (`20 phút`). |
 
-Đọc [báo cáo nâng cấp và giới hạn nghiên cứu](docs/NANG-CAP.md) trước khi thuyết trình. Bảng theo vùng–trận và bảng theo từng phút có đơn vị đánh giá khác nhau. Khi so sánh tuyến, dùng cột **Cùng lượt** và nêu cả tỷ lệ không đề xuất.
+## Mô hình, hiệu chỉnh và giới hạn
 
-Chạy riêng `.\.venv\Scripts\python.exe study.py` nếu cần tái tạo B2/RQ3. Lệnh ghi lại `docs/study/b2.csv`, `docs/study/rq3.csv` và `static/study.json`, giữ nguyên kết quả ban đầu trong `results/`. Tải lại web sau khi lệnh hoàn tất.
+1. **Mô hình hai bể chứa (6 vùng, `TANKS` trong `config.py`)**: Mỗi phút bể 1 nhận mưa nhân hệ số dòng chảy rồi chuyển `1/delay` sang bể 2; bể 2 trừ năng lực thoát, chặn đáy ở 0 và nhân hệ số tập trung ra độ sâu (cm). Tham số 6 bể là giả định, được hiệu chỉnh theo 3 điều kiện (có test tự động):
+   - 45 mm rải đều 2 giờ: không điểm nào ngập.
+   - Trận 29/5/2022 (104 mm / 2 giờ): Minh Khai ngập.
+   - Trận 10/7/2026 (47,6 mm / 75 phút): **giả định** ngã năm Bà Triệu không ngập (lưu ý: bài báo chỉ không nêu điểm ngập ở Hai Bà Trưng, không chứng minh chắc chắn không ngập).
+2. **Ngưỡng ngập 10 cm vs định nghĩa Sở Xây dựng Hà Nội**: Dự án dùng **10 cm** làm mốc ngập gây cản trở xe máy trong mô phỏng. Theo Sở Xây dựng Hà Nội (7/2026), **"ngập úng"** là từ **30 cm** trở lên và kéo dài quá **30 phút**; dưới mức đó gọi là **"dềnh nước"**.
+3. **Học ngưỡng và dự báo 15 phút**: Với mỗi vùng, lấy đỉnh tổng mưa trượt 30 phút tới khi nước đạt 10 cm (hoặc cả trận nếu khô). Tách biệt thì lấy trung điểm; chồng lấn thì cực tiểu hóa `2 × FN + FP` (ưu tiên ngưỡng nhỏ hơn khi hòa). Nếu thiếu nhóm thì dùng ngưỡng chung; nếu vẫn thiếu dùng ngưỡng mặc định **`34,82 mm`**. Với `h = 1..15`, `R30_du_kien(t+h) = R_(30-h)(t) + h × I5(t)`. Chỉ số nguy cơ = `max(đỉnh đo còn hiệu lực, max R30 dự kiến) / theta` (`<0,8`: Thấp; `0,8–<1`: Vừa; `>=1`: Cao — đây là **chỉ số**, không phải xác suất).
+4. **Chọn tuyến**: `Chi phí = phút đi + 20 × tổng điểm nguy cơ lớn nhất theo từng vùng` (`0,1 / 0,4 / 0,8` đều là giả định). Tuyến không có điểm theo dõi không được tính chi phí và không được đề xuất.
+5. **Giới hạn**: Mô hình hai bể không thay thế thủy lực đô thị; Open-Meteo là mô hình cấp khu vực thường thấp hơn trạm đo khi mưa rất lớn (xem bảng đối chiếu trong nút **Dữ liệu và nguồn**); 5 trận lịch sử đã dùng khi hiệu chỉnh nên không dùng để tuyên bố độ chính xác thực tế.
 
-## Kiểm thử và tái tạo kết quả
+## Kiểm thử và tái tạo kết quả thí nghiệm
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe experiment.py
+.\.venv\Scripts\python.exe study.py
 ~~~
 
-Lệnh thứ hai tính lại cả sáu kịch bản, ghi đè các tệp cùng tên trong results/. Chờ đủ sáu dòng hoàn thành và lệnh kết thúc rồi tải lại trang. Lần chạy bàn giao dùng Python 3.10.11, NumPy 2.2.6 và matplotlib 3.10.9. Tham số mô hình, mô phỏng, đường, điểm, ngưỡng, seed, máy chủ và đường dẫn ở config.py. Nếu đổi tham số, chạy lại thí nghiệm và khởi động lại web.
-
-| Tệp | Nội dung |
-|---|---|
-| tung_tran.csv | Mỗi hàng cho một kịch bản, seed, trận kiểm tra, vùng, nguồn mưa và mô hình. Có ngưỡng, trễ, phút ngập, phút báo đầu và điểm. |
-| tong_hop.csv | Trung bình TB và độ lệch chuẩn tổng thể SD qua 10 seed, bỏ giá trị không xác định khi tính từng chỉ số. |
-| chenh_lech.csv | M1 trừ M0 và M2 trừ M1 theo từng seed. Số âm ở cột bỏ sót, báo nhầm là giảm lỗi. |
-| du_bao.png | Tỷ lệ báo đúng và tỷ lệ phát hiện, sử dụng mưa dự kiến. |
-| doi_chieu.png | Dùng mưa tương lai thật, **không dùng được trong thực tế**. |
-
-Mỗi kịch bản dùng seed 0–9. Mỗi seed có 100 trận, 20 trận đầu học và 80 trận sau chấm theo thời gian. Mỗi trận kiểm tra có 3 vùng × 3 mô hình × 2 nguồn mưa, tổng cộng 86.400 hàng. Lần đối chiếu chỉ thay mưa của các phút tương lai bằng sự thật, giữ nguyên số đo quá khứ và các hồ sơ. Đối chiếu phản ánh tác động của thay đầu vào, không chứng minh được nguyên nhân duy nhất của lỗi.
-
-## Mô hình
-
-1. Mỗi phút, bể đầu nhận mưa nhân hệ số dòng chảy rồi chuyển một phần bằng nghịch đảo thời gian trễ sang bể sau. Mã tính cùng quá trình bằng phép tích chập với đáp ứng hình học. Bể sau trừ năng lực thoát, giới hạn dưới bằng 0 qua tổng tích lũy trừ đáy tích lũy. Nhân lượng nước với hệ số tập trung ra cm. Ngập từ 10 cm. Chạy thêm sau tạnh để nước rút. Trước khi so sánh, trên 1.000 trận cơ bản có 42,8% trận ngập ở ít nhất một vùng và 33,73% cặp vùng–trận bị ngập.
-2. Sự thật dùng để chấm. Mô hình học từ mưa và nước đo có nhiễu. Khi thiếu mưa trong lịch sử, giữ số đo gần nhất, mặc định 0 nếu chưa có. Không phát dự báo mới khi thiếu mưa ở phút hiện tại. Mất số đo nước không đóng trạng thái ngập. Nước dưới 10 cm liên tục 15 phút hoặc xác nhận cộng đồng đủ số người mới đóng trạng thái. Mâu thuẫn được ghi riêng.
-3. Mỗi vùng dùng đỉnh tổng mưa trượt 30 phút đến lần đầu số đo nước đạt 10 cm, hoặc cả trận nếu không phát hiện ngập. Với hai nhóm tách biệt, lấy trung điểm giữa đỉnh lớn nhất nhóm khô và đỉnh nhỏ nhất nhóm ngập. Khi chồng lấn, thử các đỉnh quan sát được, tối thiểu hóa 2 × số bỏ sót + số báo nhầm và chọn ngưỡng nhỏ hơn nếu hòa. Chỉ có một nhóm thì dùng ngưỡng chung với độ tin cậy thấp. Nếu dữ liệu chung cũng thiếu nhóm thì dùng 28,5 mm.
-4. M0 học chung, M1 học riêng rồi cố định, M2 bắt đầu như M1. Lưu dự báo trước khi chấm, chỉ sau khi chấm tất cả mô hình mới bổ sung quan sát cho M2. Độ trễ là khoảng từ lần đầu đạt ngưỡng mưa tới khi ngập, dùng mức dài nhất đã ghi nhận hoặc 30 phút nếu thiếu. Thời gian rút dùng trung vị số phút từ lúc tạnh tới khi đo dưới 10 cm sau lần ngập cuối. Không có ước lượng thì yêu cầu kiểm tra lại.
-5. Với h từ 1 đến 15, lấy tổng mưa trong 30 − h phút gần nhất cộng h lần cường độ trung bình 5 phút. Chỉ số cảnh báo bằng giá trị lớn nhất giữa đỉnh đã đo còn hiệu lực và toàn bộ các mốc dự kiến, chia ngưỡng. Dưới 0,8 là thấp, từ 0,8 đến dưới 1 là vừa, từ 1 là cao. Đây là **chỉ số**, không phải xác suất. Đỉnh đã vượt ngưỡng được giữ tới khi tổng trượt dưới ngưỡng và đã qua độ trễ tính từ lần vượt cuối. Đỉnh dưới ngưỡng cũng hết hiệu lực khi đã qua độ trễ tính từ đỉnh và mưa giảm.
-6. Với mỗi tuyến, dùng dự kiến ở đúng phút xe tới và đỉnh đo còn hiệu lực. Thời gian chờ bằng 0. Chi phí bằng phút đi cộng 20 lần tổng điểm cao nhất của từng vùng. Điểm thấp 0,1, vừa 0,4, cao 0,8 đều là giả định. Cùng vùng chỉ tính một lần.
-
-## Cách đọc chỉ số và giới hạn
-
-Tính một kết quả cho mỗi vùng–trận. Có cảnh báo trước lúc ngập là đúng. Cảnh báo từ lúc ngập trở đi hoặc vắng cảnh báo trong trận ngập là bỏ sót. Có cảnh báo trong trận không ngập là báo nhầm. Precision = đúng / (đúng + báo nhầm), recall = đúng / (đúng + bỏ sót). Phút báo trước tính từ cảnh báo đầu tiên tới lần ngập đầu tiên, chỉ trên ca đúng. Mẫu số 0 để trống.
-
-Theo cách chấm này, cảnh báo sớm hơn 15 phút vẫn được tính đúng nếu sau đó trận có ngập. Vì vậy thời gian báo trước trung bình có thể vượt 15 phút. Recall cao không chứng minh ngập xảy ra đúng trong 15 phút. Việc giữ cường độ mưa cố định có thể báo nhầm nhiều khi mưa giảm. Mô hình hai bể không mô tả thủy lực đô thị. Chưa có kiểm chứng thực địa.
+- `experiment.py` chạy 6 kịch bản × 10 seed × 80 trận kiểm tra (sau 20 trận học) × **6 vùng** × 3 mô hình (M0, M1, M2) × 2 nguồn mưa = **172.800 hàng** trong `results/tung_tran.csv`, đồng thời xuất `tong_hop.csv`, `chenh_lech.csv`, `du_bao.png` và `doi_chieu.png` (dùng mưa tương lai thật để đối chiếu, không dùng được trong thực tế).
+- `study.py` chạy đánh giá theo từng phút trong cửa sổ 15 phút (B2) và đánh giá chọn tuyến (RQ3), xuất `docs/study/b2.csv`, `docs/study/rq3.csv` và `static/study.json`.
+- Xem báo cáo bàn giao và bảng số liệu mới nhất tại [docs/BAN-GIAO.md](docs/BAN-GIAO.md). Các báo cáo cũ `docs/NANG-CAP.md` và `docs/KIEM-DINH.md` được giữ nguyên để đối chiếu lịch sử.
 
 ## API cục bộ
 
-- GET /api/replay với scenario, seed, session trả cả trận, các tuyến và khung từng phút. Mỗi khung gồm số đo mưa trạm đầu, độ sâu, bốn thuộc tính trạng thái từng vùng, đánh giá từng tuyến và lựa chọn. Trận minh họa có thêm các mốc kịch bản. Phần chọn cảnh chỉ chạy sau khi dự báo và xếp hạng xong.
-- GET /api/state và GET /api/routes dùng cùng tham số và thêm minute. Ví dụ PowerShell:
+- `GET /api/settings`: cấu hình giao diện, 6 kịch bản, 5 trận lịch sử, 6 điểm theo dõi, 2 điểm đến.
+- `GET /api/replay?scenario=&seed=&destination=&session=`: trả cả trận theo phút (`scenario`: `1–6` hoặc `11–15`, `seed`: `0–99999`, `destination`: `0–1`, `session`: 32 ký tự hex thường).
+- `GET /api/state` và `GET /api/routes`: cùng tham số và thêm `minute`.
+- `POST /api/reports`: gửi phản ánh cộng đồng JSON gồm `scenario`, `seed`, `minute`, `zone` (`0–5`), `flooded` (`bool`), `session`, `device` (32 hex thường). Lưu trong SQLite bảng `session_reports`, tách biệt giữa các phiên, hết hạn sau 15 phút.
+- `GET /api/weather`: trả thời tiết hiện tại và dự báo 48 giờ từ Open-Meteo (có cache 10 phút).
+- `GET /api/sources`: trả lịch sử 44 ghi nhận ngập, số đo mưa, ngưỡng công bố và bảng đối chiếu Open-Meteo.
+- `GET /api/results`: đọc bảng `results/tong_hop.csv`.
 
-~~~powershell
-$sid = [guid]::NewGuid().ToString('N')
-Invoke-RestMethod "http://127.0.0.1:8000/api/replay?scenario=1&seed=30&session=$sid"
-~~~
+## Kiểm định trình duyệt (cho người phát triển)
 
-- POST /api/reports nhận JSON gồm scenario (1–6), seed (0–99999), minute (0 tới end), zone (0–2), flooded (true hoặc false), session và device (mỗi mã là 32 ký tự hex thường). Số vùng trong CSV dùng 1–3. Phản ánh không tham gia thí nghiệm.
-- GET /api/results chỉ đọc bảng tổng hợp. GET /api/settings cung cấp cấu hình cho giao diện. Tham số sai định dạng hoặc ngoài miền trả HTTP 422.
-
-## Kiểm định trình duyệt cho người phát triển
-
-Cần Node.js, npm và Google Chrome. Chạy từ thư mục NgapMap với máy chủ đang mở ở cổng 8000. Playwright và axe-core chỉ dùng khi phát triển. Lệnh audit tạo ảnh trong docs/screenshots/. Lệnh layout bổ sung ảnh khi cuộn tới bảng so sánh.
+Cần Node.js, npm và Google Chrome. Chạy từ `NgapMap/` khi máy chủ đang chạy (đặt `$env:NGAP_URL='http://127.0.0.1:8041'` nếu chạy ở cổng 8041):
 
 ~~~powershell
 npm ci --prefix work
@@ -115,20 +109,14 @@ node work/layout.cjs
 node work/contrast.cjs
 node work/session.cjs
 node work/keyboard.cjs
+node work/hanoi.cjs
 node work/verify.cjs
 node work/endurance.cjs
 ~~~
 
-Để tách DB thử, có thể chạy máy chủ ở cửa sổ PowerShell riêng từ thư mục dự án.
+## Ghi nguồn
 
-~~~powershell
-.\.venv\Scripts\python.exe -c "import config as c, uvicorn; c.DB=c.ROOT/'work'/'review-test.sqlite'; uvicorn.run('app:app',host='127.0.0.1',port=8031)"
-~~~
-
-Đặt `$env:NGAP_URL='http://127.0.0.1:8031'` ở cửa sổ chạy các lệnh kiểm thử Node bên trên. Các ca gửi phản ánh có ghi vào SQLite của máy chủ thử.
-
-Lệnh story chờ khoảng 90 giây. Lệnh endurance phát bản đồ 5 phút thật rồi lưu work/stability.json. Đo bộ nhớ heap JavaScript sau khi thu gom rác mỗi 30 giây. PerformanceObserver ghi longtask từ 50 ms. Khi danh sách rỗng, chỉ kết luận không ghi nhận tác vụ từ 50 ms trong cửa sổ đo. Không suy ra tác vụ dài nhất bằng 0 ms. Xem lần kiểm định hiện tại trong docs/NANG-CAP.md. docs/KIEM-DINH.md mô tả bản trước nâng cấp.
-
-
-
-
+- Bản đồ nền: **© OpenStreetMap contributors** (ODbL), trích xuất qua Overpass API.
+- Tuyến đường tham khảo: **OSRM** (`router.project-osrm.org`, chế độ lái xe ô tô).
+- Dữ liệu thời tiết & dự báo mưa khu vực: **Open-Meteo** (`open-meteo.com`).
+- Số liệu mưa và điểm ngập lịch sử: tổng hợp từ các bài báo Việt Nam có gắn liên kết nguồn trong `data/*.csv` và hộp thoại **Dữ liệu và nguồn** trên web.

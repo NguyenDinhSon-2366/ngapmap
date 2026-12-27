@@ -1,3 +1,5 @@
+> Lưu ý: Biên bản kiểm định này thuộc phiên bản cũ (3 vùng mô phỏng trên nền SVG, hệ tọa độ CRS.Simple), ghi nhận trước đợt chuyển sang bản đồ Hà Nội ngày 27/12/2026.
+
 # NgậpMap • Biên bản kiểm định bản trình diễn
 
 Thử với Python 3.10.11, Playwright Core 1.66.1, Chrome 159.0.8154.113 chạy không cửa sổ trên Windows và axe-core 4.14.1. Máy chủ cục bộ ở 127.0.0.1:8000. Mọi tình huống ngập là mô phỏng.

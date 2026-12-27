@@ -1,3 +1,5 @@
+> Lưu ý: Báo cáo này thuộc phiên bản cũ (3 vùng mô phỏng trên nền SVG, ngưỡng mặc định 28,5 mm, 86.400 hàng), ghi nhận trước đợt chuyển sang bản đồ Hà Nội ngày 27/12/2026.
+
 # NgậpMap | Báo cáo nâng cấp và kiểm định trước bảo vệ
 
 **Phạm vi 1B – 2C – 3B** · Demo ngoại tuyến trên localhost · Dữ liệu và tọa độ mô phỏng
