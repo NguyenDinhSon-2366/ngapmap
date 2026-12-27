@@ -7,6 +7,7 @@ const assert=require('node:assert/strict')
  const a=await ctx.newPage(),other=await ctx.newPage()
  for(const p of [a,other]){
    p.setDefaultTimeout(4000)
+   await p.route('https://tile.openstreetmap.org/**',r=>r.abort())
    await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000/')
    await p.waitForSelector('.dot')
  }

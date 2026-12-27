@@ -26,7 +26,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:var(--xlspac
 .frame,aside,footer,.form,#sim article{background:var(--paper);border-radius:var(--round);border:1px solid var(--line)}
 .frame{isolation:isolate;position:relative;overflow:hidden}
 #map{position:absolute;inset:0;background:#e8ede9;font:inherit}
-.leaflet-image-layer{filter:saturate(.72)}
+.leaflet-tile-pane{filter:saturate(.6)}
 .place,.legend,.zoom{position:absolute;left:var(--l);z-index:500}
 .place,.legend,.zoom button,.pin,.end{background:white;box-shadow:var(--shadow);border-radius:var(--r)}
 .place,.legend{padding:var(--m);font-weight:600;color:var(--ink)}

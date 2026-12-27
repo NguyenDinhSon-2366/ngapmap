@@ -6,6 +6,7 @@ const assert=require('node:assert/strict')
  for(const [width,height] of [[375,812],[768,1024],[1440,900],[320,568],[667,375],[844,390],[1366,768]]){
   const p=await b.newPage({viewport:{width,height}})
   p.setDefaultTimeout(3000)
+  await p.route('https://tile.openstreetmap.org/**',r=>r.abort())
   await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000')
   await p.waitForSelector('.dot')
   const issues=[]

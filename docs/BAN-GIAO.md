@@ -2,6 +2,7 @@
 
 ## 1. Các hạng mục đã hoàn thành
 
+- **Bản đồ cả Hà Nội**: Lớp ô bản đồ OpenStreetMap (cần mạng) đặt trên nền lưu sẵn. Mất mạng thì tự quay về nền lưu sẵn. Bài thử: `work/tiles.cjs`.
 - **Bản đồ thật ngoại tuyến (WGS84)**: Chuyển từ nền SVG `CRS.Simple` sang GeoJSON rút gọn từ OpenStreetMap (`static/hanoi.geojson`, khung `20.990–21.022`, `105.835–105.882`), hỗ trợ tìm tên đường không dấu, định vị GPS cục bộ, ưu tiên hiển thị tên đường chính (chỉ hiện ngõ/ngách từ mức phóng 16) và tránh nhãn đường nằm dưới nhãn 6 điểm theo dõi. Đã xóa `static/map.svg` không còn sử dụng.
 - **6 điểm theo dõi & 5 trận mưa lịch sử**: Dữ liệu kiểm định đầu vào trong `data/*.csv` (`diem_ban_do.csv`, `tran_mua_phat_lai.csv`, `diem_ngap.csv`, `mua_do_duoc.csv`, `nguong_cong_bo.csv`, `mua-da-doi-chieu.csv`). Di chuyển `osrm17.json` và `osrm0.json` vào `data/` để tái tạo được `data/routes.json` độc lập trên máy khác.
 - **Tách bạch hai chế độ dữ liệu**: Chế độ **Hiện tại** gọi Open-Meteo có lưu đệm 10 phút (`weather.py`, không hiện độ sâu cm, không ghi "an toàn") và chế độ **Phát lại trận mưa** (5 trận, tổng mưa theo nguồn, phân bố từng phút và độ sâu là mô phỏng). Ghi chú cảnh báo trực tiếp tại trận 30/9/2025 (420 mm).

@@ -7,9 +7,10 @@ const assert=require('node:assert/strict')
   for(const [width,height] of [[320,568],[375,812],[768,1024],[1440,900]]){
    const p=await b.newPage({viewport:{width,height}})
    p.setDefaultTimeout(4500)
+   await p.route('https://tile.openstreetmap.org/**',r=>r.abort())
    const errors=[]
    p.on('pageerror',e=>errors.push(e.message))
-   p.on('request',r=>assert.equal(new URL(r.url()).hostname,'127.0.0.1'))
+   p.on('request',r=>assert(['127.0.0.1','tile.openstreetmap.org'].includes(new URL(r.url()).hostname)))
    await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000')
    await p.waitForSelector('.dot')
    await p.selectOption('#mode','simulation')

@@ -1,6 +1,6 @@
 # NgậpMap — dự báo nguy cơ ngập cục bộ và hỗ trợ chọn tuyến xe máy
 
-Demo sinh viên cho khu vực **Bách Khoa – Hai Bà Trưng, Hà Nội** (6 điểm theo dõi, bản đồ OpenStreetMap ngoại tuyến, thời tiết Open-Meteo và phát lại 5 trận mưa lịch sử). Hệ thống **không có cảm biến đo ngập thật**; diễn biến mưa từng phút, độ sâu (cm) và tham số 6 bể chứa đều là **mô phỏng**. Không dùng để quyết định đi lại ngoài thực tế.
+Demo sinh viên cho khu vực **Bách Khoa – Hai Bà Trưng, Hà Nội** (6 điểm theo dõi, bản đồ OpenStreetMap cả Hà Nội, có nền lưu sẵn khi mất mạng, thời tiết Open-Meteo và phát lại 5 trận mưa lịch sử). Hệ thống **không có cảm biến đo ngập thật**; diễn biến mưa từng phút, độ sâu (cm) và tham số 6 bể chứa đều là **mô phỏng**. Không dùng để quyết định đi lại ngoài thực tế.
 
 ## Chạy trên Windows PowerShell
 
@@ -21,7 +21,8 @@ Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). N�
 
 ## Bản đồ, điểm theo dõi và nguồn dữ liệu
 
-- **Nền bản đồ**: Tạo một lần từ Overpass API bằng `fetch_map.py` (đọc `work/osm.json` nếu có) và lưu rút gọn vào `static/hanoi.geojson`. Web tự vẽ trên `<canvas>`, không gọi Overpass hay tải hàng loạt ô bản đồ khi chạy. Có tìm tên đường không phân biệt dấu và định vị GPS (chỉ xử lý trong trình duyệt). Luôn hiển thị `© OpenStreetMap contributors`.
+- **Bản đồ cả Hà Nội**: Khi có mạng, trình duyệt tải ô bản đồ từ `tile.openstreetmap.org` cho đúng phần đang xem. Ô nào không tải được thì nền lưu sẵn của khu Bách Khoa, Hai Bà Trưng hiện ra thay thế. Ngoài khu này chưa có điểm theo dõi ngập và chưa tìm được tên đường.
+- **Nền lưu sẵn**: Tạo một lần từ Overpass API bằng `fetch_map.py` (đọc `work/osm.json` nếu có) và lưu rút gọn vào `static/hanoi.geojson`. Web tự vẽ trên `<canvas>`, không gọi Overpass khi chạy. Có tìm tên đường không phân biệt dấu và định vị GPS (chỉ xử lý trong trình duyệt). Luôn hiển thị `© OpenStreetMap contributors`.
 - **6 điểm theo dõi** (`data/diem_ban_do.csv`, chỉ số `zone` từ `0` đến `5`, tọa độ gần đúng):
   1. `0` — Minh Khai (chân cầu Vĩnh Tuy)
   2. `1` — Mạc Thị Bưởi
@@ -110,6 +111,7 @@ node work/contrast.cjs
 node work/session.cjs
 node work/keyboard.cjs
 node work/hanoi.cjs
+node work/tiles.cjs
 node work/verify.cjs
 node work/endurance.cjs
 ~~~

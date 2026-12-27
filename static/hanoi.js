@@ -1,7 +1,10 @@
 const $=id=>document.getElementById(id)
 const pos=([x,y])=>[y,x]
 const bounds=[[20.990,105.835],[21.022,105.882]]
-const map=L.map('map',{attributionControl:false,zoomControl:false,zoomSnap:0,maxZoom:19,minZoom:10,maxBounds:[[20.94,105.77],[21.07,105.94]],zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false})
+const city=[[20.56,105.28],[21.39,106.03]]
+const map=L.map('map',{attributionControl:false,zoomControl:false,zoomSnap:0,maxZoom:19,minZoom:9,maxBounds:city,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false})
+// Ô nào không tải được thì nền đã lưu (#roads) bên dưới hiện ra.
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map)
 const markers=[],lines=L.layerGroup().addTo(map)
 let lineKey='',features,locationPin
 const shortNames=['Minh Khai','Mạc Thị Bưởi','Bạch Mai','Bà Triệu','Hàng Chuối','Đại Cồ Việt']
@@ -72,15 +75,19 @@ function spread(){
  for(const i of [0,1,2,3,4,5]){
   const m=markers[i],pt=map.latLngToContainerPoint(m.marker.getLatLng())
   let x=pt.x,y=pt.y
-  if(i===1&&placed[0]&&Math.abs(x-placed[0].x)<49&&Math.abs(y-placed[0].y)<49)x=placed[0].x-50
-  if(i===4&&Math.abs(x-placed[3].x)<48)x=placed[3].x+49
+  const near=map.getZoom()>=12
+  if(near&&i===1&&placed[0]&&Math.abs(x-placed[0].x)<49&&Math.abs(y-placed[0].y)<49)x=placed[0].x-50
+  if(near&&i===4&&Math.abs(x-placed[3].x)<48)x=placed[3].x+49
   placed.push({x,y})
   m.target.style.setProperty('--offset',(pt.x-x)+'px')
   m.target.style.marginLeft=(x-pt.x-22)+'px'
   m.target.classList.toggle('compact',map.getSize().x<700||map.getZoom()<14)
  }
 }
-map.on('moveend resize',()=>{spread();paint()})
+map.on('moveend resize',()=>{
+ spread();paint()
+ message('area',L.latLngBounds(bounds).contains(map.getCenter())?'':'Khu vực này chưa có điểm theo dõi ngập.')
+})
 async function background(){
  message('base')
  try{
@@ -99,16 +106,16 @@ $('search').onsubmit=e=>{
  e.preventDefault()
  const q=norm($('street').value)
  const name=[...streetIndex.keys()].find(n=>q&&norm(n).includes(q))
- if(!name){message('find','Không tìm thấy đường trong khung bản đồ.',()=>message('find'));return}
+ if(!name){message('find','Chỉ tìm được đường trong khu Bách Khoa, Hai Bà Trưng.',()=>message('find'));return}
  message('find');map.setView(pos(streetIndex.get(name)),16)
  $('street').value=name
 }
 $('locate').onclick=()=>{
- const fail=()=>message('gps','Không lấy được vị trí hoặc vị trí ngoài bản đồ.',()=>message('gps'))
+ const fail=()=>message('gps','Không lấy được vị trí hoặc vị trí ngoài Hà Nội.',()=>message('gps'))
  if(!navigator.geolocation)return fail()
  navigator.geolocation.getCurrentPosition(({coords})=>{
   const p=[coords.latitude,coords.longitude]
-  if(!L.latLngBounds(bounds).contains(p))return fail()
+  if(!L.latLngBounds(city).contains(p))return fail()
   locationPin?.remove();locationPin=L.circleMarker(p,{radius:8,color:'#105842'}).addTo(map)
   map.setView(p,16)
  },fail,{timeout:6000})
