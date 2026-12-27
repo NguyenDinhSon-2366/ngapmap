@@ -1,5 +1,7 @@
 # NgậpMap — dự báo nguy cơ ngập cục bộ và hỗ trợ chọn tuyến xe máy
 
+Bản công khai trên Render (gói Free, tự nghỉ khi không truy cập nên lần mở đầu có thể trễ ~50 giây): https://ngapmap.onrender.com
+
 Demo sinh viên cho khu vực **Bách Khoa – Hai Bà Trưng, Hà Nội** (6 điểm theo dõi, bản đồ OpenStreetMap cả Hà Nội, có nền lưu sẵn khi mất mạng, thời tiết Open-Meteo và phát lại 5 trận mưa lịch sử). Hệ thống **không có cảm biến đo ngập thật**; diễn biến mưa từng phút, độ sâu (cm) và tham số 6 bể chứa đều là **mô phỏng**. Không dùng để quyết định đi lại ngoài thực tế.
 
 ## Chạy trên Windows PowerShell
