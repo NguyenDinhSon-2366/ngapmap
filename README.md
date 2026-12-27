@@ -59,7 +59,9 @@ Mở **Dữ liệu và nguồn → Lịch sử ngập Hà Nội 2025-2026**. Nh�
 
 ## Ba chế độ hiển thị
 
-Khi máy chủ không lấy được thời tiết (thường gặp trên máy chủ miễn phí dùng chung IP), trình duyệt tự gọi Open-Meteo.
+Trong **Hiện tại**, tìm tên đường, bấm **Vị trí của tôi** hoặc kéo bản đồ rồi thả để xem thời tiết tại khu vực vừa chọn. Bấm **Cập nhật lại** để tải lại đúng khu vực, hoặc **Xem toàn vùng** để trở về Bách Khoa. Có thể xem thời tiết ngoài vùng có 6 điểm theo dõi ngập.
+
+Trình duyệt gọi Open-Meteo trực tiếp cho đường đã tìm, vị trí GPS hoặc tâm bản đồ sau khi kéo. Tọa độ GPS và tâm bản đồ được làm tròn đến 3 chữ số thập phân. Khi có lỗi, web báo tên khu vực chưa tải được. Chỉ Bách Khoa có bản lưu trên máy chủ.
 
 Hai chế độ dữ liệu thực tế và phát lại được tách bạch rõ bằng nhãn trên thanh chọn chế độ, **không trộn số liệu trên cùng một thẻ**:
 
@@ -116,7 +118,7 @@ Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), the
 - `GET /api/replay?scenario=&seed=&destination=&session=`: trả cả trận theo phút (`scenario`: `1–6` hoặc `11–15`, `seed`: `0–99999`, `destination`: `0–1`, `session`: 32 ký tự hex thường).
 - `GET /api/state` và `GET /api/routes`: cùng tham số và thêm `minute`.
 - `POST /api/reports`: gửi phản ánh cộng đồng JSON gồm `scenario`, `seed`, `minute`, `zone` (`0–5`), `flooded` (`bool`), `session`, `device` (32 hex thường). Lưu trong SQLite bảng `session_reports`, tách biệt giữa các phiên, hết hạn sau 15 phút.
-- `GET /api/weather`: trả thời tiết hiện tại và dự báo 48 giờ từ Open-Meteo (có cache 10 phút).
+- `GET /api/weather`: trả thời tiết hiện tại và dự báo 48 giờ tại Bách Khoa từ Open-Meteo (có cache 10 phút).
 - `GET /api/sources`: trả lịch sử 44 ghi nhận ngập, số đo mưa, ngưỡng công bố và bảng đối chiếu Open-Meteo.
 - `GET /api/history` trả 5 bảng trong `data/hanoi_2025_2026/` khi mở lịch sử. `GET /api/history?summary=true` trả số ngày và ngày gần nhất theo đường khi tìm đường, tra cứu tuyến hoặc bật lớp.
 - `GET /api/results`: đọc bảng `results/tong_hop.csv`.

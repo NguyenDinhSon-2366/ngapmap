@@ -11,6 +11,7 @@ const shortNames=['Minh Khai','Mạc Thị Bưởi','Bạch Mai','Bà Triệu','
 const streetIndex=new Map()
 function center(){
  if(planner.active)return planner.fit()
+ if(live&&weatherTarget)return map.setView(weatherTarget.point,weatherTarget.zoom,{animate:false})
  if(!map.getSize().x){map.setView([21.005,105.845],13);return}
  const points=cfg.locations.map(p=>[+p.vi_do,+p.kinh_do])
  if(!mobile.matches){
@@ -98,7 +99,7 @@ function spread(){
 }
 map.on('moveend resize',()=>{
  spread();paint()
- message('area',planner.active||L.latLngBounds(bounds).contains(map.getCenter())?'':'Khu vực này chưa có điểm theo dõi ngập.')
+ message('area',planner.active||L.latLngBounds(bounds).contains(map.getCenter())?'':'Khu vực này chưa có điểm theo dõi ngập. 6 điểm theo dõi nằm ở Bách Khoa – Hai Bà Trưng.')
 })
 async function background(){
  message('base')
@@ -139,7 +140,11 @@ $('search').onsubmit=async e=>{
  const same=n=>norm(n)===q||norm(roadName(n))===q.replace(/^(pho|duong) /,'')
  const part=n=>norm(n).includes(q)
  const near=[...streetIndex.keys()]
- const go=(name,point)=>{map.setView(pos(point),16);input.value=name}
+ const go=(name,point)=>{
+  input.value=name
+  map.setView(pos(point),16)
+  selectWeather(pos(point),name)
+ }
  let name=near.find(same)
  if(name)go(name,streetIndex.get(name))
  const typed=input.value
@@ -190,17 +195,36 @@ $('pastLayer').onclick=async function(){
  }catch{message('past','Chưa tải được lớp lịch sử. Hãy thử lại.')}
  finally{this.removeAttribute('aria-busy')}
 }
-$('locate').onclick=()=>{
- const fail=()=>message('gps','Không lấy được vị trí hoặc vị trí ngoài Hà Nội.',()=>message('gps'))
- if(!navigator.geolocation)return fail()
+let gpsRequest=0
+function locate(){
+ const id=++gpsRequest
+ locationPin?.remove()
+ locationPin=null
+ message('gps')
+ message('area')
+ const fail=text=>{
+  if(id!==gpsRequest)return
+  message('gps',text,locate)
+  const close=el('button','','Đóng')
+  close.onclick=()=>{message('gps');$('locate').focus()}
+  $('msg-gps').append(close)
+ }
+ if(!navigator.geolocation)return fail('Trình duyệt không hỗ trợ định vị trên trang này.')
  navigator.geolocation.getCurrentPosition(({coords})=>{
+  if(id!==gpsRequest)return
   const p=[coords.latitude,coords.longitude]
-  if(!L.latLngBounds(city).contains(p))return fail()
-  locationPin?.remove();locationPin=L.circleMarker(p,{radius:8,color:'#0a76ba'}).addTo(map)
+  if(!L.latLngBounds(city).contains(p))return fail('Vị trí nhận được nằm ngoài phạm vi bản đồ Hà Nội.')
+  locationPin=L.circleMarker(p,{radius:8,color:'#0a76ba'}).addTo(map)
   map.setView(p,16)
- },fail,{timeout:6000})
+  selectWeather(p.map(v=>+v.toFixed(3)),'Vị trí của bạn')
+ },error=>{
+  if(error.code===1)fail('Chưa có quyền truy cập vị trí. Hãy cho phép định vị rồi thử lại.')
+  else if(error.code===3)fail('Đã hết thời gian chờ định vị.')
+  else fail('Chưa lấy được vị trí. Hãy kiểm tra dịch vụ định vị trên thiết bị.')
+ },{timeout:6000})
 }
-let meteo,sourceData
+$('locate').onclick=locate
+let sourceData
 function link(url,label){
  const a=el('a','',label)
  a.href=url;a.target='_blank';a.rel='noopener noreferrer'
@@ -319,6 +343,7 @@ async function sources(index,street=''){
    add('p','Ngưỡng thành phố không áp dụng riêng từng phố. 10/9/2026 ghi nhận 41 mm, chưa rõ thời lượng, Minh Khai vẫn ngập.')
    add('p','Nền © OpenStreetMap contributors · ODbL · 27/12/2026. Tuyến OSRM ô tô từ cổng Bách Khoa, chưa tính ùn tắc. Điểm cách đỉnh tuyến tối đa 50 m được tính là đi qua.')
    add('p','Toàn Hà Nội dùng đường từ OpenStreetMap. Khi bấm Tìm tuyến, trình duyệt gửi tọa độ hai điểm tới OSRM và tọa độ điểm đến tới Open-Meteo. NgậpMap không lưu vị trí. Lịch sử theo tên đường chỉ dùng để tra cứu.')
+   add('p','Ở chế độ Hiện tại, Open-Meteo nhận tọa độ đường đã tìm, tâm bản đồ sau khi kéo hoặc vị trí GPS làm tròn đến 3 chữ số thập phân. Thời tiết theo khu vực độc lập với 6 điểm theo dõi ngập.')
    box.append(link('https://project-osrm.org/','OSRM · Tuyến ô tô'))
    box.append(link('https://www.openstreetmap.org/copyright','OpenStreetMap'),link('https://open-meteo.com/','Open-Meteo · mô hình khu vực'))
    add('h2','Mưa đo và mô hình (mm)')
@@ -345,7 +370,7 @@ async function sources(index,street=''){
 $('info').onclick=()=>sources(-1)
 $('close').onclick=()=>$('sources').close()
 const viTime=s=>s.slice(11,16)+' '+s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)
-// Dự phòng khi máy chủ không lấy được Open-Meteo (IP chung trên máy chủ miễn phí hay bị từ chối). Cùng cách tính với weather.py.
+// Chỉ Bách Khoa có bản lưu trên máy chủ. Các vị trí khác gọi trực tiếp Open-Meteo.
 async function browserWeather(lat=21.005,lon=105.845,signal=AbortSignal.timeout(8000)){
  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Asia/Bangkok&current=temperature_2m,relative_humidity_2m,wind_speed_10m,rain&minutely_15=rain&hourly=rain,precipitation_probability&past_days=1&forecast_days=4`,{signal})
  if(!r.ok)throw Error(String(r.status))
@@ -359,13 +384,34 @@ async function browserWeather(lat=21.005,lon=105.845,signal=AbortSignal.timeout(
   totals:[1,3,24].map(k=>Math.round(rain.slice(i-k,i).reduce((a,b)=>a+b,0)*100)/100),
   hours:h.time.slice(i,i+48).map((t,k)=>[t,rain[i+k],num(h.precipitation_probability[i+k],0,100)])}
 }
+let weatherTarget,weatherRequest
+function selectWeather(point,label){
+ weatherTarget=point?{point,label,zoom:map.getZoom()}:null
+ if(live)weather()
+}
+map.on('dragstart',()=>{
+ if(!live)return
+ map.once('moveend',()=>{
+  if(!live)return
+  const {lat,lng}=map.getCenter()
+  const point=[+lat.toFixed(3),+lng.toFixed(3)]
+  selectWeather(point,'Tâm bản đồ ('+point.join(', ')+')')
+ })
+})
 async function weather(){
  const box=$('weather')
- box.textContent='Đang tải thời tiết…'
+ const label=weatherTarget?.label||'Bách Khoa'
+ weatherRequest?.abort()
+ weatherRequest=new AbortController()
+ const signal=weatherRequest.signal
+ box.textContent='Đang tải thời tiết · '+label+'…'
  try{
-  const w=await get('/api/weather').catch(()=>browserWeather())
+  const [lat,lon]=weatherTarget?.point||[]
+  const forecast=()=>browserWeather(lat,lon,AbortSignal.any([signal,AbortSignal.timeout(8000)]))
+  const w=weatherTarget?await forecast():await get('/api/weather',{signal}).catch(forecast)
+  if(signal.aborted)return
   const next=w.hours.find(h=>h[1]>0)
-  box.replaceChildren(el('h1','',fmt(w.temp)+' °C · Bách Khoa'),el('p','',(w.old?'Dữ liệu cũ · ':'')+(w.fallback?'Bản lưu · ':'')+'Cập nhật '+viTime(w.updated)),
+  box.replaceChildren(el('h1','',fmt(w.temp)+' °C · '+label),el('p','',(w.old?'Dữ liệu cũ · ':'')+(w.fallback?'Bản lưu · ':'')+'Cập nhật '+viTime(w.updated)),
    el('p','','Độ ẩm '+w.humidity+'% · Gió '+fmt(w.wind)+' km/h'),
    el('h2','','Mưa hiện tại '+fmt(w.rain)+' mm · 15 phút '+fmt(w.quarter)+' mm'),
    el('p','','Mưa 1 / 3 / 24 giờ qua: '+w.totals.map(fmt).join(' / ')+' mm'),
@@ -382,6 +428,9 @@ async function weather(){
    chart.append(column)
   }
   box.append(chart)
- }catch{box.textContent='Chưa có thời tiết. Vẫn có thể xem bản đồ và phát lại.'}
+ }catch{
+  if(signal.aborted)return
+  box.textContent='Chưa có thời tiết · '+label+'. Vẫn có thể xem bản đồ và phát lại.'
+ }
  const retry=el('button','','Cập nhật lại');retry.onclick=weather;box.append(retry)
 }

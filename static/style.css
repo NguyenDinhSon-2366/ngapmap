@@ -336,6 +336,7 @@ th{background:var(--bg);font-size:var(--sm)}td:first-child{text-align:left;font-
  #panel:not(.open) #handle{position:absolute;right:0;top:0;width:87px}
  #panel:not(.open) #handle:before{display:none}
  #panel:not(.open) #title{min-height:44px;display:flex;align-items:center;max-width:70%}
+ #panel:not(.open) #weather h1{margin-right:80px}
  #panel:not(.open) #suggest{padding-inline:5px}
  #geo.routing{--sheet:94px}
  .live #geo{--sheet:105px}

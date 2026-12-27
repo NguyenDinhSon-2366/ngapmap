@@ -18,6 +18,10 @@
   - Sửa lỗi hỏng mã tiếng Việt trong `fetch_map.py`.
   - Chạy lại `study.py` sau khi sửa `choose()` và `study.picks()` để cập nhật `docs/study/b2.csv`, `docs/study/rq3.csv` và `static/study.json`.
 
+### Thời tiết theo vị trí
+
+Trong **Hiện tại**, Bách Khoa dùng `/api/weather` và có thể gọi Open-Meteo từ trình duyệt khi máy chủ lỗi. Khi chọn đường, định vị GPS hoặc kéo bản đồ, `static/hanoi.js` gọi trực tiếp `browserWeather()` cho khu vực đó. Tọa độ GPS và tâm bản đồ gửi tới Open-Meteo được làm tròn đến 3 chữ số thập phân. Đổi khu vực sẽ hủy yêu cầu trước. **Xem toàn vùng** đặt lại Bách Khoa. Các điểm theo dõi ngập vẫn giữ nguyên. Kiểm thử bằng `work/hanoi.cjs` và `work/tiles.cjs`.
+
 ### Tra cứu lịch sử toàn Hà Nội 2025-2026
 
 - Năm tệp UTF-8 BOM trong `data/hanoi_2025_2026/` gồm `diem_ngap.csv` (277 dòng), `tran_mua.csv` (21), `mua_do_duoc.csv` (181), `nguong_cong_bo.csv` (13) và `du_an_thoat_nuoc.csv` (12). Danh sách tệp cố định trong `sources.HANOI_FILES` loại trừ `bi_loai.csv`. Tách biệt với dữ liệu cũ, 6 điểm theo dõi, 9 điểm lịch sử cũ và 5 trận phát lại.

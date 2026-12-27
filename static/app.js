@@ -27,7 +27,10 @@ const uid=()=>crypto.randomUUID().replaceAll('-','')
 const session=sessionStorage.session ||= uid()
 const device=localStorage.device ||= uid()
 let live=false
-$('home').onclick=center
+$('home').onclick=()=>{
+ if(!planner.active&&weatherTarget)selectWeather(null)
+ center()
+}
 $('plus').onclick=()=>map.zoomIn(.5)
 $('minus').onclick=()=>map.zoomOut(.5)
 function initMap(){

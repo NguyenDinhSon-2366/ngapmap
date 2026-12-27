@@ -31,6 +31,37 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42
    assert(await p.evaluate(()=>markers.every(m=>parseFloat(m.target.style.marginLeft)===-22)))
    await p.click('#home')
    assert.equal(await p.locator('#msg-area').count(),0)
+   if(online){
+    await p.evaluate(()=>{
+     window.fixes=[]
+     navigator.geolocation.getCurrentPosition=(ok,fail)=>fixes.push({ok,fail})
+    })
+    await p.click('#locate')
+    await p.evaluate(()=>fixes[0].fail({code:3}))
+    assert.match(await p.innerText('#msg-gps'),/hết thời gian/)
+    await p.click('#msg-gps button:text-is("Thử lại")')
+    assert.equal(await p.evaluate(()=>fixes.length),2)
+    await p.evaluate(()=>fixes[1].ok({coords:{latitude:21.03,longitude:105.79}}))
+    assert.equal(await p.locator('#msg-gps').count(),0)
+    assert.match(await p.innerText('#msg-area'),/chưa có điểm theo dõi/)
+    assert(await p.evaluate(()=>map.hasLayer(locationPin)&&map.getCenter().distanceTo(locationPin.getLatLng())<5))
+    await p.click('#locate')
+    await p.evaluate(()=>fixes[2].ok({coords:{latitude:16,longitude:108}}))
+    assert.match(await p.innerText('#msg-gps'),/ngoài.*Hà Nội/)
+    assert.equal(await p.locator('#map .leaflet-overlay-pane path').count(),0)
+    await p.click('#locate')
+    await p.click('#locate')
+    await p.evaluate(()=>{
+     fixes[4].ok({coords:{latitude:21.005,longitude:105.845}})
+     fixes[3].fail({code:1})
+    })
+    assert.equal(await p.locator('#msg-gps,#msg-area').count(),0)
+    await p.click('#locate')
+    await p.evaluate(()=>fixes[5].fail({code:1}))
+    assert.match(await p.innerText('#msg-gps'),/quyền truy cập/)
+    await p.click('#msg-gps button:text-is("Đóng")')
+    assert.equal(await p.locator('#msg-gps').count(),0)
+   }
    assert.deepEqual(errors,[])
    await p.close()
   }

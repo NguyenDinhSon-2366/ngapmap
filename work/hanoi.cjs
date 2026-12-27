@@ -45,6 +45,53 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
   await p.unroute('https://api.open-meteo.com/**')
   await p.click('#weather > button')
   await p.waitForFunction(()=>/Chưa có thời tiết/.test(document.querySelector('#weather').textContent))
+  if(width<921)await p.click('#handle')
+  const locations=[]
+  let unavailable=false
+  await p.route('https://api.open-meteo.com/**',r=>{
+   const q=new URL(r.request().url()).searchParams
+   locations.push([+q.get('latitude'),+q.get('longitude')])
+   return unavailable?r.abort():r.fulfill({json:body})
+  })
+  await p.context().grantPermissions(['geolocation'])
+  await p.context().setGeolocation({latitude:21.03018,longitude:105.79026})
+  await p.click('#locate')
+  await p.waitForSelector('#weather h1:text-matches("Vị trí của bạn")')
+  assert.deepEqual(locations.at(-1),[21.03,105.79])
+  await p.fill('#street','cau giay')
+  await p.press('#street','Enter')
+  await p.waitForSelector('#weather h1:text-matches("Cầu Giấy")')
+  assert.deepEqual(locations.at(-1),[21.03314,105.79809])
+  assert.equal(await p.locator('#weather .hourly > div').count(),48)
+  assert(!/\bcm\b/.test(await p.locator('body').innerText()))
+  unavailable=true
+  await p.press('#weather > button','Enter')
+  await p.waitForSelector('#weather:text-matches("Chưa có thời tiết.*Cầu Giấy")')
+  unavailable=false
+  await p.press('#weather > button','Enter')
+  await p.waitForSelector('#weather h1:text-matches("Cầu Giấy")')
+  assert.deepEqual(locations.slice(-2),[[21.03314,105.79809],[21.03314,105.79809]])
+  if(width===1440){
+   const rect=await p.locator('#map').boundingBox()
+   await p.mouse.move(300,rect.y+300)
+   await p.mouse.down()
+   await p.mouse.move(460,rect.y+350,{steps:10})
+   await p.mouse.up()
+   await p.waitForSelector('#weather h1:text-matches("Tâm bản đồ")')
+   const center=await p.evaluate(()=>map.getCenter())
+   assert.deepEqual(locations.at(-1),[+center.lat.toFixed(3),+center.lng.toFixed(3)])
+   const slow='**/forecast?latitude=21.02686&**'
+   await p.route(slow,()=>{})
+   await p.fill('#street','le duc tho')
+   const pending=p.waitForRequest(slow)
+   await p.press('#street','Enter')
+   const request=await pending
+   const cancelled=p.waitForEvent('requestfailed',r=>r===request)
+   await p.click('#home')
+   await cancelled
+  }else await p.click('#home')
+  await p.waitForSelector('#weather h1:text-matches("Bách Khoa")')
+  assert.deepEqual(locations.at(-1),[21.005,105.845])
   await p.unroute('**/api/weather')
   await p.selectOption('#mode','history')
   await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
