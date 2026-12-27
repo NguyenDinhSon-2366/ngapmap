@@ -4,7 +4,7 @@ const bounds=[[20.990,105.835],[21.022,105.882]]
 const city=[[20.56,105.28],[21.39,106.03]]
 const map=L.map('map',{attributionControl:false,zoomControl:false,zoomSnap:0,maxZoom:19,minZoom:9,maxBounds:city,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false})
 // Ô nào không tải được thì nền đã lưu (#roads) bên dưới hiện ra.
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map)
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).once('load',()=>map.getPane('tilePane').style.opacity=1).addTo(map)
 const markers=[],lines=L.layerGroup().addTo(map)
 let lineKey='',features,locationPin
 const shortNames=['Minh Khai','Mạc Thị Bưởi','Bạch Mai','Bà Triệu','Hàng Chuối','Đại Cồ Việt']
@@ -12,11 +12,15 @@ const streetIndex=new Map()
 function center(){
  if(!map.getSize().x){map.setView([21.005,105.845],13);return}
  const points=cfg.locations.map(p=>[+p.vi_do,+p.kinh_do])
+ if(!mobile.matches){
+  map.fitBounds(points,{paddingTopLeft:[64,innerWidth<1280?235:170],paddingBottomRight:[innerWidth<1280?550:510,90],animate:false})
+  return
+ }
  if(map.getSize().y<270){
   map.fitBounds(points,{paddingTopLeft:[24,59],paddingBottomRight:[98,56],animate:false})
   return
  }
- map.fitBounds(points,{paddingTopLeft:[34,map.getSize().x>700?104:84],paddingBottomRight:[80,75],animate:false})
+ map.fitBounds(points,{paddingTopLeft:[34,84],paddingBottomRight:[80,75],animate:false})
 }
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll('đ','d').trim()
 function paint(){
@@ -117,7 +121,7 @@ $('locate').onclick=()=>{
  navigator.geolocation.getCurrentPosition(({coords})=>{
   const p=[coords.latitude,coords.longitude]
   if(!L.latLngBounds(city).contains(p))return fail()
-  locationPin?.remove();locationPin=L.circleMarker(p,{radius:8,color:'#105842'}).addTo(map)
+  locationPin?.remove();locationPin=L.circleMarker(p,{radius:8,color:'#0a76ba'}).addTo(map)
   map.setView(p,16)
  },fail,{timeout:6000})
 }

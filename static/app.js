@@ -26,7 +26,6 @@ const mobile=matchMedia('(max-width:920px)')
 const uid=()=>crypto.randomUUID().replaceAll('-','')
 const session=sessionStorage.session ||= uid()
 const device=localStorage.device ||= uid()
-const colors=['#1179ae','#125544','#686175','#824d27','#386571','#526131']
 let live=false
 $('home').onclick=center
 $('plus').onclick=()=>map.zoomIn(.5)
@@ -70,7 +69,7 @@ function drawMap(){
   const points=replay.paths[i].map(pos)
   L.polyline(points,{weight:10,color:'white',opacity:.95,interactive:false}).addTo(lines)
   const {blocked,high}=data.routes[i]
-  L.polyline(points,{weight:i===active?7:5,color:blocked?'#af2b24':i===data.best?(high?'#8a4b00':'#105842'):'#626d76',
+  L.polyline(points,{weight:i===active?7:5,color:blocked?'#7d1738':i===data.best?(high?'#b35f00':'#0a76ba'):'#5a6f82',
     dashArray:blocked?'4 7':i===data.best?null:'10 8',interactive:false}).addTo(lines)
  }
  for(const [point,text] of [[replay.paths[0][0],'A'],[replay.paths[0].at(-1),'B']]){
@@ -232,7 +231,16 @@ function panel(){
  $('note').textContent=route?'Điểm giả định thấp / vừa / cao: '+cfg.points.map(fmt).join(' / ')+'. Chi phí = phút đi + '+cfg.penalty+' × tổng điểm theo vùng.':'Vạch '+cfg.flood+' cm là ngưỡng ngập. Mỗi thiết bị chỉ tính phản ánh mới nhất.'
 }
 
+let rainbarOf
+const rainPath=rain=>{const peak=Math.max(...replay.rain,.1);return rain.map((r,i)=>r?'M'+i+' 1h.75v'+-r/peak+'h-.75z':'').join('')}
 function timeline(){
+ const [ahead,past]=$('rainbar').children
+ if(rainbarOf!==replay){
+  rainbarOf=replay
+  $('rainbar').setAttribute('viewBox','0 0 '+replay.end+' 1')
+  ahead.setAttribute('d',rainPath(replay.rain))
+ }
+ past.setAttribute('d',rainPath(replay.rain.slice(0,data.minute+1)))
  $('time').textContent='Phút '+data.minute
  $('minute').value=data.minute
  $('minute').setAttribute('aria-valuetext','Phút '+data.minute+' trên '+replay.end)
@@ -421,7 +429,7 @@ async function load(scenario,seed,minute=0,demo=false){
   replay=next;clock=Math.min(next.end,minute);data=frames[clock]
   syncMode()
   $('minute').max=next.end
-  if(!markers.length)initMap()
+  if(!markers.length){initMap();$('focus').replaceChildren(...shortNames.map((n,i)=>new Option(n,i)));$('focus').value=next.focus}
   if(demo){
    $('demo').disabled=true
    document.body.classList.add('story')
@@ -443,6 +451,7 @@ async function load(scenario,seed,minute=0,demo=false){
   if(id===request){controller=null;$('play').disabled=!replay;$('geo').setAttribute('aria-busy','false');$('sim').setAttribute('aria-busy','false')}
  }
 }
+$('focus').onchange=()=>render()
 $('scenario').onchange=()=>{
  if($('seedform').reportValidity())load(+$('scenario').value,+$('seed').value)
  else if(replay)$('scenario').value=replay.scenario
@@ -477,48 +486,59 @@ async function start(){
 }
 window.onresize=()=>{if(data){if(tab==='sim')render();else{map.invalidateSize();center()}}}
 start()
-function canvas(id,max,step=max/4){
+function surface(id){
  const node=$(id),ratio=window.devicePixelRatio
  const width=node.clientWidth,height=node.clientHeight
  node.width=width*ratio;node.height=height*ratio
  const ctx=node.getContext('2d');ctx.scale(ratio,ratio)
- ctx.font='12px Be Vietnam Pro, sans-serif';ctx.fillStyle='#435654';ctx.strokeStyle='#a9bbb6'
+ ctx.font='12px Be Vietnam Pro, sans-serif';ctx.fillStyle='#4b6072';ctx.strokeStyle='#dbe4eb'
+ return {ctx,width,height}
+}
+function canvas(id,max,step=max/4){
+ const {ctx,width,height}=surface(id)
  const y=v=>height-22-(height-40)*v/max
- if(id==='water'){
-  ctx.fillStyle='#fff2ef';ctx.fillRect(30,y(max),width-30,y(cfg.flood)-y(max))
-  ctx.fillStyle='#435654'
- }
  for(let n=0;n<=max;n+=step){
   ctx.fillText(fmt(n),0,y(n)+3);ctx.beginPath();ctx.moveTo(30,y(n));ctx.lineTo(width,y(n));ctx.stroke()
  }
  return {ctx,y,width,height}
 }
-function plot(id,series){
- const peak=Math.max(...series.flat())
- const water=id==='water'
- const step=water?5*Math.max(1,Math.ceil(peak/20)):Math.max(1,Math.ceil(peak/4))
- const max=water?step*Math.ceil(Math.max(cfg.flood+step,peak)/step):4*step
- const {ctx,y,width,height}=canvas(id,max,step)
- if(water){
-  ctx.strokeStyle='#af2b24';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.beginPath()
-  ctx.moveTo(30,y(cfg.flood));ctx.lineTo(width,y(cfg.flood));ctx.stroke()
-  ctx.fillStyle='#af2b24';ctx.fillText(cfg.flood+' cm',34,y(cfg.flood)-4)
-  ctx.fillStyle='#435654'
+function hydro(){
+ const {ctx,width,height}=surface('hydro'),bold='600 12px Be Vietnam Pro, sans-serif',plain=ctx.font
+ const left=30,right=width-118,now=data.minute,focus=+$('focus').value
+ const x=i=>left+(right-left)*i/replay.end
+ const rainTop=20,rainHeight=height*.22,top=rainTop+rainHeight+34,base=height-22
+ const rainPeak=Math.max(...replay.rain,.1),peak=Math.max(cfg.flood+5,...replay.depth.flat())
+ const step=5*Math.ceil(peak/20),max=step*Math.ceil(peak/step),y=v=>base-(base-top)*v/max
+ const line=(x1,y1,x2,y2,color,size=1,dash=[])=>{
+  ctx.strokeStyle=color;ctx.lineWidth=size;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([])
  }
- const x=i=>31+(width-50)*i/Math.max(data.minute,1)
- for(const i of new Set([0,Math.floor(data.minute/2),data.minute]))ctx.fillText(i+'′',Math.min(width-30,x(i)-7),height-4)
- series.forEach((values,s)=>{
-  ctx.strokeStyle=water?colors[s]:'#08689a';ctx.setLineDash([[],[6,3],[2,2],[8,2,2,2],[4,4],[1,3]][s])
-  ctx.lineWidth=water?2.5:Math.max(2,Math.min(12,(width-50)/values.length*.8))
-  ctx.beginPath()
-  values.forEach((v,i)=>{
-   if(v===null)return
-   if(id==='rain'){ctx.moveTo(x(i),y(0));ctx.lineTo(x(i),y(v))}
-   else if(i===0||values[i-1]===null)ctx.moveTo(x(i),y(v))
-   else ctx.lineTo(x(i),y(v))
-  })
+ ctx.fillText('Mưa, mm/phút · cao nhất '+fmt(rainPeak),left,12)
+ ctx.fillText('Độ sâu, cm',left,top-12)
+ replay.rain.forEach((r,i)=>{ctx.fillStyle=i<=now?'#0a76ba':'#cfe0ec';ctx.fillRect(x(i),rainTop,Math.max(1,(x(1)-left)*.75),r/rainPeak*rainHeight)})
+ ctx.fillStyle='#4b6072'
+ for(let n=0;n<=max;n+=step){line(left,y(n),right,y(n),'#dbe4eb');ctx.fillText(n,left-8-ctx.measureText(n).width,y(n)+4)}
+ line(left,y(cfg.flood),right,y(cfg.flood),'#7d1738',1.5,[6,4])
+ const ticks=width<500?2:5
+ for(let i=0;i<=ticks;i++){const m=Math.round(replay.end*i/ticks);ctx.fillText(m+'′',x(m)-(i?10:0),height-4)}
+ ctx.lineJoin='round'
+ for(const i of [...data.zones.keys()].sort((a,b)=>(a===focus)-(b===focus))){
+  const values=replay.depth[i]
+  ctx.strokeStyle=i===focus?'#0b3a5b':'#a3b4c2';ctx.lineWidth=i===focus?3:1.5;ctx.beginPath()
+  for(let m=0;m<=now;m++)if(values[m]!==null)ctx[m&&values[m-1]!==null?'lineTo':'moveTo'](x(m),y(values[m]))
   ctx.stroke()
- })
+ }
+ line(x(now),rainTop,x(now),base,'#0f2536')
+ const labels=data.zones.map((z,i)=>({i,y:y(z.depth??0),text:shortNames[i]+' '+fmt(z.depth)})).sort((a,b)=>a.y-b.y)
+ labels.forEach((l,k)=>{if(k)l.y=Math.max(l.y,labels[k-1].y+15)})
+ for(let k=labels.length-1,limit=base;k>=0;k--,limit-=15)labels[k].y=Math.min(labels[k].y,limit)
+ for(const l of labels){
+  ctx.font=l.i===focus?bold:plain;ctx.fillStyle='white';ctx.fillRect(x(now)+4,l.y-8,ctx.measureText(l.text).width+6,15)
+  ctx.fillStyle=l.i===focus?'#0b3a5b':'#4b6072';ctx.fillText(l.text,x(now)+7,l.y+4)
+ }
+ ctx.font=bold;ctx.fillStyle='#7d1738'
+ const limit='Ngưỡng '+cfg.flood+' cm'
+ if(x(now)>left+110||x(now)<left+4&&width<500)ctx.fillText(limit,left+6,y(cfg.flood)-6)
+ else ctx.fillText(limit,right-ctx.measureText(limit).width,y(cfg.flood)-6)
 }
 function fillTable(id,rows){
  const table=el('table')
@@ -559,14 +579,19 @@ async function loadStudy(){
 $('study').ontoggle=()=>{if($('study').open)loadStudy()}
 $('studyRetry').onclick=loadStudy
 function charts(){
- plot('rain',[replay.rain.slice(0,data.minute+1)]);plot('water',replay.depth.map(values=>values.slice(0,data.minute+1)))
+ hydro()
+ const alarm=replay.marks[1][1],flood=replay.marks[2][1]
+ const fallen=replay.rain.slice(0,data.minute+1),depths=data.zones.map(z=>z.depth).filter(d=>d!=null)
+ $('kpi').replaceChildren(...[
+  ['Mưa đến lúc này'+(fallen.includes(null)?' · thiếu số đo':''),fmt(fallen.reduce((a,b)=>a+b,0))+' mm'],
+  ['Sâu nhất lúc này',depths.length?fmt(Math.max(...depths))+' cm':'—'],
+  ['Điểm đang ngập',data.zones.filter(z=>z.state==='Đang ngập').length+' / '+data.zones.length],
+  ['Từ cảnh báo đến ngập',alarm>=0&&flood>=alarm&&flood<=data.minute?flood-alarm+' phút':'—']
+ ].map(([label,value])=>{const box=el('div','',label);box.append(el('b','',value));return box}))
  const rain=replay.rain[data.minute]
  $('rainSummary').textContent='Phút '+data.minute+' · '+(rain==null?'Thiếu số đo mưa':fmt(rain)+' mm/phút')
  $('waterSummary').textContent='Nét đứt đỏ: ngưỡng ngập '+cfg.flood+' cm. Phút '+data.minute+' · '+
   data.zones.map(z=>z.name+' '+(z.depth==null?'thiếu số đo':fmt(z.depth)+' cm')).join(' · ')
- $('key').replaceChildren(...data.zones.map((z,i)=>{
-  const name=el('span','',z.name);name.prepend(el('i'));name.style.setProperty('--color',colors[i]);return name
- }))
  $('study').parentElement.hidden=replay.scenario>6
  if(replay.scenario>6){delete $('bars').dataset.chart;return}
  const chartKey=replay.scenario+'-'+results.length+'-'+$('bars').clientWidth+'-'+$('bars').clientHeight+'-'+resultError
@@ -584,7 +609,7 @@ function charts(){
   const x=30+(width-30)*(i+.5)/3
   ctx.fillStyle='#344658';ctx.fillText(r.mo_hinh,x-9,height-4)
   for(const [j,value] of [r.precision,r.recall].entries()){
-   ctx.fillStyle=j?'#225da5':'#105842'
+   ctx.fillStyle=j?'#0a76ba':'#0b3a5b'
    const offset=Math.min(25,(width-30)/12)
    const mid=x+(j?offset:-offset)
    ctx.fillRect(mid-11,y(value*100),22,y(0)-y(value*100))
