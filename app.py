@@ -10,9 +10,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 import config as c
+import sources as src
+from model import historical
 from model import storm, statuses, profiles, train, risk, choose
 
+from weather import weather
 app = FastAPI()
+app.get('/api/weather')(weather)
 app.mount('/static',StaticFiles(directory=c.ROOT/'static'),name='static')
 
 
@@ -36,12 +40,15 @@ def database():
 
 @lru_cache(maxsize=12)
 def demo(scenario,seed):
+    if scenario>=11:
+        rain,depth=historical(scenario-11,seed)
+        return np.tile(rain,(len(c.ZONES),1)),depth,profiles(train(1,seed))
     _,_,rain,depth = storm(scenario,seed,c.TRAIN)
     return rain,depth,profiles(train(scenario,seed))
 
 
 def validate(scenario,seed,minute):
-    if scenario not in c.SCENARIOS or not 0 <= seed <= c.MAX_SEED:
+    if (scenario not in c.SCENARIOS and scenario-11 not in range(len(src.events))) or not 0 <= seed <= c.MAX_SEED:
         raise HTTPException(422,'Kịch bản hoặc seed không hợp lệ')
     rain,depth,ps = demo(scenario,seed)
     if not 0 <= minute < rain.shape[1]:
@@ -70,7 +77,7 @@ def report(body:Report):
 
 
 def series(values):
-    return [round(float(v),2) if np.isfinite(v) else None for v in values]
+    return [round(float(v),6) if np.isfinite(v) else None for v in values]
 
 
 def frames_for(scenario, seed, session, minute=None):
@@ -113,10 +120,10 @@ def milestones(frames,z):
     try:
         rain = find(0, lambda i,f: (f['rain'] or 0)>0)
         warning = find(rain+1, lambda i,f: f['zones'][z]['risk']==2)
-        switch = find(warning+1,lambda i,f: frames[i-1]['best']==z and f['best'] not in (None,z)
-                      and not f['routes'][z]['blocked'] and f['routes'][z]['score'] is not None
-                      and f['routes'][z]['score']>frames[i-1]['routes'][z]['score'])
-        flood = find(switch+1,lambda i,f: f['zones'][z]['state']=='Đang ngập' and f['routes'][z]['blocked'])
+        switch = find(warning+1,lambda i,f: frames[i-1]['best']==0 and f['best'] not in (None,0)
+                      and not f['routes'][0]['blocked'] and f['routes'][0]['score'] is not None
+                      and f['routes'][0]['score']>frames[i-1]['routes'][0]['score'])
+        flood = find(switch+1,lambda i,f: f['zones'][z]['state']=='Đang ngập' and f['routes'][0]['blocked'])
         stopped = find(flood+1,lambda i,f: f['rain']==0 and f['zones'][z]['state']=='Đang ngập')
         clear = find(stopped+1,lambda i,f: f['zones'][z]['state']=='Đã rút')
         return [rain,warning,switch,flood,stopped,clear]
@@ -125,17 +132,18 @@ def milestones(frames,z):
 
 
 @app.get('/api/replay')
-def replay(scenario:int,seed:int,session:str=Query(pattern='^[a-f0-9]{32}$')):
+def replay(scenario:int,seed:int,destination:int=Query(0,ge=0,lt=len(c.DESTINATIONS)),session:str=Query(pattern='^[a-f0-9]{32}$')):
     frames=frames_for(scenario,seed,session)
+    routes=c.DESTINATIONS[destination]['paths']
     for f in frames:
-        f.update(choose(f['zones']))
+        f.update(choose(f['zones'],routes))
         for zone in f['zones']:
             del zone['indices']
         for route in f['routes']:
             del route['path']
-    story = milestones(frames,c.STORY_ZONE) if (scenario,seed)==(c.STORY_SCENARIO,c.STORY_SEED) else []
+    story = milestones(frames,c.STORY_ZONE) if destination==0 and (scenario,seed)==(c.STORY_SCENARIO,c.STORY_SEED) else []
     return JSONResponse(dict(scenario=scenario,seed=seed,end=len(frames)-1,frames=frames,
-                             paths=[r[3] for r in c.ROUTES],focus=c.STORY_ZONE,story=story))
+                             destination=destination,paths=[r[3] for r in routes],focus=c.STORY_ZONE,story=story))
 
 
 def snapshot(scenario:int,seed:int,minute:int,session:str=Query(pattern='^[a-f0-9]{32}$')):
@@ -159,7 +167,12 @@ def routes(data=Depends(snapshot)):
 def settings():
     return dict(storyScenario=c.STORY_SCENARIO,storySeed=c.STORY_SEED,stepSeconds=c.STEP_SECONDS,
                 flood=c.FLOOD, horizon=c.H, scenarios=c.SCENARIOS,seed=c.DEMO_SEED,minute=c.DEMO_MINUTE,maxSeed=c.MAX_SEED,
-                levels=c.LEVELS,points=c.POINTS,penalty=c.PENALTY, height=c.MAP_HEIGHT,width=c.MAP_WIDTH)
+                levels=c.LEVELS,points=c.POINTS,penalty=c.PENALTY, events=src.events,locations=src.points,destinations=[d['name'] for d in c.DESTINATIONS])
+
+
+@app.get('/api/sources')
+def sources():
+    return dict(history=src.history,measured=src.measured,limits=src.limits,comparison=src.comparison)
 
 
 @app.get('/api/results')
@@ -173,3 +186,4 @@ def results():
 
 if __name__=='__main__':
     uvicorn.run(app,host=c.HOST,port=int(os.getenv('PORT', c.PORT)))
+

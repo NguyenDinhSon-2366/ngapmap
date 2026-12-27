@@ -50,7 +50,7 @@ def test_missing():
     assert status([11, np.nan], [])['state'] == 'Đang ngập'
     assert status([11]+[0]*14, [])['state'] == 'Đang ngập'
     assert status([11]+[0]*15, [])['state'] == 'Đã rút'
-    assert choose([dict(data='Không có dữ liệu')]*3)['best'] is None
+    assert choose([dict(data='Không có dữ liệu')]*6)['routes'][0]['score'] is None
 
 def test_update_order(monkeypatch):
     import experiment as e
@@ -69,7 +69,7 @@ def test_update_order(monkeypatch):
     monkeypatch.setattr(e,'score',record_score)
     monkeypatch.setattr(c,'TOTAL',c.TRAIN+2)
     e.evaluate(1,0,Writer())
-    assert calls == [('fit',20)]*2 + ['score','saved']*18 + [('fit',21)] + ['score','saved']*18 + [('fit',22)]
+    assert calls == [('fit',20)]*2 + ['score','saved']*36 + [('fit',21)] + ['score','saved']*36 + [('fit',22)]
 
 
 def test_reset_and_missing():
@@ -83,12 +83,12 @@ def test_reset_and_missing():
 def test_arrival_and_flood():
     base = dict(data='Bình thường',state='Chưa ghi nhận',indices=[.1]*14+[1.1])
     other = dict(data='Mâu thuẫn')
-    assert choose([base,other,other])['routes'][0]['score'] == 17
+    assert choose([other,other,base])['routes'][0]['score'] == c.ROUTES[0][1]+2
     wet = dict(base,state='Đang ngập',dry=None,retreat=15)
-    assert choose([wet,other,other])['routes'][0]['blocked']
+    assert choose([other,other,wet])['routes'][0]['blocked']
     wet['dry']=14
-    r=choose([wet,other,other])
-    assert r['best'] is None and 'kiểm tra lại' in r['routes'][0]['reasons'][0]
+    r=choose([other,other,wet])
+    assert r['best']==1 and 'kiểm tra lại' in r['routes'][0]['reasons'][0]
 
 
 def test_reports(tmp_path,monkeypatch):
@@ -109,7 +109,7 @@ def test_reports(tmp_path,monkeypatch):
     assert zone()['data']=='Bình thường'
     params['minute']=c.REPORT_TTL
     assert zone()['votes']==0
-    for key,value in [('seed',-1),('device','?'),('minute',10000),('zone',3),('scenario',7),('flooded',1)]:
+    for key,value in [('seed',-1),('device','?'),('minute',10000),('zone',6),('scenario',7),('flooded',1)]:
         assert client.post('/api/reports',json=dict(report,**{key:value})).status_code==422
     assert client.get('/api/routes',params=params).status_code==200
     assert client.get('/api/state',params=dict(params,minute=-1)).status_code==422
@@ -143,15 +143,15 @@ def test_replay(tmp_path,monkeypatch):
     replay = fetch()
     frames = replay['frames']
     assert len(frames)==replay['end']+1
-    assert replay['story'] == [5, 9, 16, 24, 27, 138]
+    assert replay['story'] == [0, 42, 45, 62, 120, 179]
     a,b,d,e,f,g = replay['story']
-    assert 0<a<b<d<e<f<g
+    assert 0<=a<b<d<e<f<g
     z=replay['focus']
     assert frames[a]['rain']>0 and all(p['state']!='Đang ngập' for p in frames[a]['zones'])
     assert frames[b]['zones'][z]['risk']==2 and frames[b]['zones'][z]['state']!='Đang ngập'
-    assert frames[d-1]['best']==z and frames[d]['best'] not in (None,z)
-    assert frames[d]['routes'][z]['score']>frames[d-1]['routes'][z]['score']
-    assert frames[e]['routes'][z]['blocked'] and frames[e]['zones'][z]['state']=='Đang ngập'
+    assert frames[d-1]['best']==0 and frames[d]['best'] not in (None,0)
+    assert frames[d]['routes'][0]['score']>frames[d-1]['routes'][0]['score']
+    assert frames[e]['routes'][0]['blocked'] and frames[e]['zones'][z]['state']=='Đang ngập'
     assert frames[f]['rain']==0 and frames[f]['zones'][z]['state']=='Đang ngập'
     assert frames[g]['zones'][z]['state']=='Đã rút'
     for t in [a,b,d,e,f,g]:

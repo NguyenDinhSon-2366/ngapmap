@@ -56,7 +56,7 @@ def evaluate(sc,seed):
     fixed = m.profiles(history)
     models = [m.profiles(history,True),fixed,fixed]
     b2 = np.zeros((3,2,3),dtype=int)
-    rq = np.zeros((3,6),dtype=int)
+    rq = np.zeros((3,6),dtype=float)
     for event in range(c.TRAIN,c.TOTAL):
         _,depth,rain,water = m.storm(sc,seed,event)
         for i,group in enumerate(models):
@@ -106,7 +106,7 @@ def run():
                         totals[sc,'full' if full else 'b2',i].append(stats)
                 for i,(n,k,h,time,p,ph) in enumerate(rq):
                     stats=[ratio(h,k),ratio(time,k),ratio(time-k*c.ROUTES[FASTEST][1],k),ratio(n-k,n),ratio(ph,p)]
-                    rw.writerow([sc,seed,'ABC'[i],n,k,h,time,p,ph,*stats])
+                    rw.writerow([sc,seed,'ABC'[i],int(n),int(k),int(h),time,int(p),int(ph),*stats])
                     totals[sc,'rq3',i].append(stats)
             print('Xong kịch bản',sc,flush=True)
     summary={}

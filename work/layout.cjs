@@ -7,7 +7,7 @@ const assert=require('node:assert/strict')
   const p=await b.newPage({viewport:{width,height}})
   p.setDefaultTimeout(3000)
   await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000')
-  await p.waitForSelector('.pin')
+  await p.waitForSelector('.dot')
   const issues=[]
   const seen=new Set()
   async function inspect(){

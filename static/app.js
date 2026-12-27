@@ -1,4 +1,3 @@
-const $=id=>document.getElementById(id)
 const fmt=n=>n==null?'—':n.toLocaleString('vi-VN',{maximumFractionDigits:1})
 const icons={
  reset:'M4 5v6h6M4 11a8 8 0 1 1 2 7',next:'M9 5l7 7-7 7',
@@ -27,61 +26,40 @@ const mobile=matchMedia('(max-width:920px)')
 const uid=()=>crypto.randomUUID().replaceAll('-','')
 const session=sessionStorage.session ||= uid()
 const device=localStorage.device ||= uid()
-const colors=['#1179ae','#125544','#686175']
-const map=L.map('map',{crs:L.CRS.Simple,attributionControl:false,zoomControl:false,zoomSnap:0,maxZoom:2,minZoom:-2,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false})
-const pos=([x,y])=>[-y,x]
-let base
-const markers=[],lines=L.layerGroup().addTo(map)
-let lineKey=''
-function center(){
- const {x,y}=map.getSize()
- if(!x||!y){map.setView(pos([500,350]),0,{animate:false});return}
- const routes=tab==='routes'||story?.index>=2
- const short=y<300
- const width=routes?780:690
- // Reserve space above the northern marker for its label and below the southern marker for the legend.
- const fitY=short&&!routes?Math.max(.25,(y-132)/267):y/(routes?760:640)
- const zoom=Math.log2(Math.min(x/width,fitY))
- const cx=short&&x<380?560:routes?506:mobile.matches?531:500
- map.setView(pos([cx,short&&!routes?354:380]),zoom,{animate:false})
-}
-function background(){
- if(base)base.remove()
- message('base')
- base=L.imageOverlay('/static/map.svg',[[-cfg.height,0],[0,cfg.width]]).addTo(map)
- base.on('error',()=>message('base','Thiếu nền bản đồ. Điểm và tuyến vẫn hiển thị.',background))
-}
+const colors=['#1179ae','#125544','#686175','#824d27','#386571','#526131']
+let live=false
 $('home').onclick=center
 $('plus').onclick=()=>map.zoomIn(.5)
 $('minus').onclick=()=>map.zoomOut(.5)
 function initMap(){
  center();background()
- map.setMaxBounds([[-cfg.height-90,-120],[100,cfg.width+120]])
+ $('map').prepend(el('canvas'));$('map').firstChild.id='roads';$('roads').setAttribute('aria-hidden','true')
  data.zones.forEach((z,i)=>{
-  const body=el('div'),label=el('div','pin',z.name+' '),value=el('b')
-  label.append(value);body.append(el('span','dot'),label)
+  const body=el('div'),label=el('div','pin',shortNames[i]+' '),value=el('b')
+  label.append(value);body.append(el('span','dot',(i+1)+' '),label)
   const marker=L.marker(pos([z.x,z.y]),{icon:L.divIcon({html:body,className:'',iconSize:[44,44]}),title:z.name})
-  marker.addTo(map).on('click',()=>select(i))
+  marker.addTo(map).on('click',()=>sources(i))
   const target=marker.getElement()
-  target.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(i)}}
-  markers.push({body,value,target})
+  target.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sources(i)}}
+  markers.push({body,value,target,marker})
  })
+ spread()
 }
 function drawMap(){
  data.zones.forEach((z,i)=>{
   const {body,value,target}=markers[i]
   const wet=z.state==='Đang ngập'
-  body.className=wet?'wet':'l'+z.risk
-  value.textContent=(wet?'Ngập':cfg.levels[z.risk]??'Chưa rõ')+' · '+fmt(z.depth)+' cm'
-  target.setAttribute('aria-label',z.name+' '+value.textContent)
+  body.className=live?'l-1':wet?'wet':'l'+z.risk
+  value.textContent=live?'Lịch sử':(wet?'Ngập':cfg.levels[z.risk]??'Chưa rõ')+' · '+fmt(z.depth)+' cm'
+  target.setAttribute('aria-label',body.textContent+' · '+z.name+(i===5?' · Nguồn chưa chắc chắn':''))
  })
  const active=selected??data.best
- const showRoutes=tab==='routes'||story?.index>=2
- const key=String(showRoutes)+data.best+active+data.routes.map(r=>+r.blocked).join('')
+ const showRoutes=!live&&(tab==='routes'||story?.index>=2)
+ const key=String(showRoutes)+replay.destination+data.best+active+data.routes.map(r=>+r.blocked).join('')
  if(lineKey===key)return
  lines.clearLayers();lineKey=key
  if(!showRoutes)return
- for(const i of [0,1,2].sort((a,b)=>Number(a===active)-Number(b===active))){
+ for(const i of data.routes.map((_,i)=>i).sort((a,b)=>Number(a===active)-Number(b===active))){
   const points=replay.paths[i].map(pos)
   L.polyline(points,{weight:10,color:'white',opacity:.95,interactive:false}).addTo(lines)
   const blocked=data.routes[i].blocked
@@ -160,14 +138,16 @@ async function send(i,flooded,retry=false){
 }
 function buildCards(){
  $('cards').replaceChildren()
- for(const [i,z] of data.zones.entries()){
+ for(const [i,z] of (tab==='map'?data.zones:data.routes).entries()){
   if(tab==='map'){
    const card=$('zone').content.firstElementChild.cloneNode(true)
-   card.querySelector('h2').textContent=z.name
+   card.querySelector('h2').textContent=(i+1)+'. '+z.name
    card.querySelectorAll('button').forEach((b,k)=>{
     b.id='vote'+i+(!k);b.setAttribute('aria-label',b.textContent+' tại '+z.name)
     b.prepend(icon(k?'check':'wave'));b.onclick=()=>send(i,!k)
    })
+   const more=el('button','history',i===5?'Nguồn chưa chắc chắn':'Lịch sử và nguồn')
+   more.onclick=()=>sources(i);card.querySelector('.reading').append(more)
    $('cards').append(card)
   }else{
    const button=el('button','route')
@@ -212,7 +192,7 @@ function panel(){
  const wet=data.zones.filter(z=>z.state==='Đang ngập')
  const high=data.zones.filter(z=>z.risk===2)
  const danger=wet.length?wet:high
- const summary=danger.length>1?danger.length+' vùng':danger[0]?.name
+ const summary=danger.length>1?danger.length+' vùng':shortNames[data.zones.indexOf(danger[0])]
  $('title').textContent=route?(best?'Nên đi qua '+best.name.slice(4):'Không có đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
  $('subtitle').textContent=route?(best?best.minutes+' phút đi · Chi phí thấp nhất khi khởi hành ngay':'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
   wet.length?'Nước chưa rút · Theo dõi 15 phút tới':high.length?'Nguy cơ cao trong 15 phút tới':data.zones.some(z=>z.risk<0)?'Thiếu dữ liệu dự báo 15 phút tới':'Chưa có cảnh báo cao trong 15 phút tới'
@@ -256,11 +236,43 @@ function render(){
   charts()
  }else{
   drawMap()
-  if(!story)panel()
+  if(!story&&!live)panel()
  }
 }
+function syncMode(){
+ const event=cfg.events[replay.scenario-11]
+ if(!story)sessionStorage.live=live
+ document.body.classList.toggle('live',live)
+ document.body.classList.toggle('historic',!!event&&!live)
+ $('mode').value=live?'current':event?'history':'simulation'
+ $('event').hidden=!event||live
+ $('event').value=event?replay.scenario:11
+ $('scenario').value=event?1:replay.scenario
+ $('scenario').closest('label').hidden=!!event
+ $('destination').value=replay.destination
+ $('weather').hidden=!live
+ $('modeText').textContent=live?'Open-Meteo · Tham khảo cấp khu vực':event?'Phân bố theo phút và độ sâu là mô phỏng':'Sáu kịch bản giả định · Không phải số đo'
+ $('fact').replaceChildren()
+ if(event){
+  $('fact').append(el('strong','',event.tram+' · '+event.luong_mua_mm+' mm'),el('p','',event.tu_luc.slice(11)+'–'+event.den_luc.slice(11)+' · '+event.minutes+' phút'),
+   link(event.url,'Thực tế ghi nhận'),el('p','',event.thuc_te_ghi_nhan))
+ }
+}
+$('mode').onchange=()=>{
+ play(false)
+ live=$('mode').value==='current'
+ if(live){syncMode();view('map');weather();return}
+ const historic=$('mode').value==='history'
+ expand(false)
+ if(!historic)view('sim')
+ load(historic?11:+$('scenario').value,historic?30:cfg.seed)
+}
+$('destination').onchange=()=>load(replay.scenario,replay.seed,data.minute)
+$('event').onchange=()=>load(+$('event').value,replay.seed)
 function view(name){
+ if(live&&name!=='map'){live=false;syncMode()}
  tab=name;selected=null;expand(false)
+ $('trip').hidden=tab!=='routes'
  document.querySelectorAll('nav button').forEach(b=>{
   if(b.dataset.tab===tab)b.setAttribute('aria-current','page')
   else b.removeAttribute('aria-current')
@@ -301,7 +313,7 @@ function play(on){
  if(on){previous=performance.now();raf=requestAnimationFrame(animate)}
 }
 $('play').onclick=()=>{
- if(!replay||controller||report?.busy)return
+ if(!replay||controller||report?.busy||live)return
  if(clock>=replay.end){clock=0;render()}
  play(!playing)
 }
@@ -320,7 +332,7 @@ function step(index){
  const chapters=['Mưa bắt đầu','Cảnh báo sớm','Đổi tuyến','Đường đã ngập','Mưa tạm tạnh, nước còn','Nước đã rút']
  $('chapter').textContent=(index+1)+'/6 · '+chapters[index]+' · Phút '+clock
  const texts=[
-  'Mưa tại '+data.zones[0].name+' đạt '+fmt(data.rain)+' mm/phút. Chưa ghi nhận vùng nào ngập.',
+  'Mưa mô phỏng đạt '+fmt(data.rain)+' mm/phút. Chưa ghi nhận vùng nào ngập.',
   name+' có nguy cơ ngập cao trong 15 phút tới. Mực nước hiện tại '+fmt(area.depth)+' cm.',
   'Nguy cơ trên '+name+' tăng khi xe tới. Chuyển sang '+data.routes[data.best]?.name.slice(4)+' vì chi phí thấp hơn.',
   name+' ngập '+fmt(area.depth)+' cm. Loại tuyến đi qua đây.',
@@ -348,7 +360,7 @@ function exitStory(restore=true){
  document.body.classList.remove('story')
  $('narrative').hidden=true;$('demo').disabled=false
  replay=saved.replay;clock=saved.clock;$('minute').max=replay.end
- $('scenario').value=replay.scenario;$('seed').value=replay.seed
+ live=saved.live;syncMode();$('seed').value=replay.seed
  $('demo').focus()
  if(restore)view(saved.tab)
 }
@@ -372,7 +384,7 @@ async function load(scenario,seed,minute=0,demo=false){
  $('geo').setAttribute('aria-busy','true')
  $('sim').setAttribute('aria-busy','true')
  try{
-  const params=new URLSearchParams({scenario,seed,session:demo?uid():session})
+  const params=new URLSearchParams({scenario,seed,destination:demo?0:+$('destination').value,session:demo?uid():session})
   const next=await get('/api/replay?'+params,{signal:controller.signal})
   if(id!==request)return
   if(demo&&next.story.length!==6)throw Error('story')
@@ -385,8 +397,9 @@ async function load(scenario,seed,minute=0,demo=false){
   ]
   next.rain=frames.map(f=>f.rain)
   next.depth=frames[0].zones.map((_,i)=>frames.map(f=>f.zones[i].depth))
-  if(demo)story={replay,clock,tab}
+  if(demo){story={replay,clock,tab,live};live=false}
   replay=next;clock=Math.min(next.end,minute);data=frames[clock]
+  syncMode()
   $('minute').max=next.end
   if(!markers.length)initMap()
   if(demo){
@@ -396,14 +409,14 @@ async function load(scenario,seed,minute=0,demo=false){
    view('map');step(0);play(true);$('pause').focus()
   }else{
    sessionStorage.scenario=scenario;sessionStorage.seed=seed
-   $('scenario').value=scenario;$('seed').value=seed
+   $('seed').value=seed
    if(minute===0)selected=null
    render()
   }
   message('load')
  }catch(e){
   if(id===request){
-   if(replay){$('scenario').value=replay.scenario;$('seed').value=replay.seed}
+   if(replay){syncMode();$('seed').value=replay.seed}
    message('load',failure(e),retry)
   }
  }finally{
@@ -415,7 +428,7 @@ $('scenario').onchange=()=>{
  else if(replay)$('scenario').value=replay.scenario
 }
 $('seedform').onsubmit=e=>{
- e.preventDefault();load(+$('scenario').value,+$('seed').value)
+ e.preventDefault();load(replay.scenario,+$('seed').value)
 }
 async function loadResults(){
  try{
@@ -431,8 +444,12 @@ async function start(){
   cfg=await get('/api/settings')
   $('scenario').replaceChildren(...Object.entries(cfg.scenarios).map(([v,name])=>new Option(name,v)))
   $('seed').max=cfg.maxSeed
-  const scenario=+(sessionStorage.scenario??1),seed=+(sessionStorage.seed??cfg.seed)
-  $('scenario').value=scenario;$('seed').value=seed
+  $('event').replaceChildren(...cfg.events.map((r,i)=>new Option(r.tu_luc.slice(0,10).split('-').reverse().join('/')+' · '+r.luong_mua_mm+' mm',11+i)))
+  $('destination').replaceChildren(...cfg.destinations.map((d,i)=>new Option(d,i)))
+  const scenario=+(sessionStorage.scenario??11),seed=+(sessionStorage.seed??30)
+  live=sessionStorage.live==='true'&&tab==='map'
+  if(live)weather()
+  $('seed').value=seed
   view(tab)
   loadResults()
   await load(scenario,seed,sessionStorage.seed==null?cfg.minute:0)
@@ -471,7 +488,7 @@ function plot(id,series){
  const x=i=>31+(width-50)*i/Math.max(data.minute,1)
  for(const i of new Set([0,Math.floor(data.minute/2),data.minute]))ctx.fillText(i+'′',Math.min(width-30,x(i)-7),height-4)
  series.forEach((values,s)=>{
-  ctx.strokeStyle=water?colors[s]:'#08689a';ctx.setLineDash([[],[6,3],[2,2]][s])
+  ctx.strokeStyle=water?colors[s]:'#08689a';ctx.setLineDash([[],[6,3],[2,2],[8,2,2,2],[4,4],[1,3]][s])
   ctx.lineWidth=water?2.5:Math.max(2,Math.min(12,(width-50)/values.length*.8))
   ctx.beginPath()
   values.forEach((v,i)=>{
@@ -494,7 +511,7 @@ function fillTable(id,rows){
 }
 let study
 function showStudy(){
- if(!study||!replay)return
+ if(!study||!replay||replay.scenario>6)return
  const entry=study[replay.scenario]
  const num=v=>v.toLocaleString('vi-VN',{maximumFractionDigits:2})
  const pct=v=>v==null?'—':num(v*100)+'%'
@@ -530,6 +547,8 @@ function charts(){
  $('key').replaceChildren(...data.zones.map((z,i)=>{
   const name=el('span','',z.name);name.prepend(el('i'));name.style.setProperty('--color',colors[i]);return name
  }))
+ $('study').parentElement.hidden=replay.scenario>6
+ if(replay.scenario>6){delete $('bars').dataset.chart;return}
  const chartKey=replay.scenario+'-'+results.length+'-'+$('bars').clientWidth+'-'+$('bars').clientHeight+'-'+resultError
  if($('bars').dataset.chart===chartKey)return
  $('bars').dataset.chart=chartKey

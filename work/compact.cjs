@@ -29,20 +29,20 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
     return !issues.length
    }
    await p.goto(url)
-   await p.waitForSelector('.pin')
+   await p.waitForSelector('.dot')
    await p.evaluate(()=>document.fonts.ready)
-   assert.equal(await p.locator('.pin').count(),3)
-   if(await check('.leaflet-marker-icon .pin #home #plus #minus #title #suggest #handle #play #minute [data-tab] #demo')){
+   assert.equal(await p.locator('.pin').count(),6)
+   if(await check('.leaflet-marker-icon #home #plus #minus #title #suggest #handle #play #minute [data-tab] #demo')){
     await p.click('#plus')
     await p.click('#home')
     await p.locator('.leaflet-marker-icon').first().click()
-    await p.waitForSelector('#panel.open')
+    await p.waitForSelector('#sources[open]');await p.click('#close');await p.click('#handle')
     await check('#handle [data-tab]')
     await p.click('#handle')
     await p.click('[data-tab=routes]')
     await check('#title #minute [data-tab]')
     await p.click('[data-tab=sim]')
-    await check('#scenario #seed #minute [data-tab]')
+    await check('#event #seed #minute [data-tab]')
     await p.click('#demo')
     await p.waitForSelector('#chapter:text-matches("1/6")')
     await p.click('#pause')

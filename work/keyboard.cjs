@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
  for(const [width,height] of [[375,812],[768,1024],[1440,900]]){
   const p=await b.newPage({viewport:{width,height}})
   await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000')
-  await p.waitForSelector('.pin')
+  await p.waitForSelector('.dot')
   const press=k=>p.keyboard.press(k)
   async function go(selector){
    for(let i=0;i<50;i++){

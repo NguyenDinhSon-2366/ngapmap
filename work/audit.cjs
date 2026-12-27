@@ -13,8 +13,8 @@ fs.mkdirSync(out,{recursive:true})
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await p.addInitScript(()=>{
    const watch=()=>{
-    const im=document.querySelector('.leaflet-image-layer')
-    if(im?.naturalWidth&&document.querySelectorAll('.pin').length===3&&document.querySelectorAll('.zone').length===3){
+    const im=document.querySelector('#roads')
+    if(im?.dataset.ready&&document.querySelectorAll('.pin').length===6&&document.querySelectorAll('.zone').length===6){
      requestAnimationFrame(()=>window.readyAt=Math.ceil(performance.now()))
     }else requestAnimationFrame(watch)
    }

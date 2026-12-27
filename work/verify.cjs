@@ -14,7 +14,7 @@ const fs=require('node:fs')
   p.on('pageerror',e=>errors.push(String(e)))
   p.on('request',r=>{if(r.url().includes('/api/'))calls.push(r.url().split('?')[0])})
   await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000')
-  await p.waitForSelector('.pin')
+  await p.waitForSelector('.dot')
   await p.evaluate(()=>{
    if(!PerformanceObserver.supportedEntryTypes.includes('longtask'))throw Error('Không hỗ trợ longtask')
    window.tasks=[]

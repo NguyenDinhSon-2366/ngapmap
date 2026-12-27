@@ -7,3 +7,4 @@ work/*
 !work/*.cjs
 !work/package*.json
 work/compare-v2.cjs
+weather-cache.*

@@ -13,25 +13,32 @@
   <button data-tab="routes" data-icon="route">Chọn tuyến</button>
   <button data-tab="sim" data-icon="chart">Mô phỏng</button>
  </nav>
- <span class="demo"><i></i>Dữ liệu mô phỏng</span>
+ <button id="info">Dữ liệu và nguồn</button>
  <button id="demo" class="primary" data-icon="play">Xem demo</button>
 </header>
+<div id="modebar" role="region" aria-label="Chế độ dữ liệu">
+ <select id="mode" aria-label="Chế độ"><option value="history">Phát lại trận mưa</option><option value="current">Hiện tại</option><option value="simulation">Mô phỏng</option></select>
+ <select id="event" aria-label="Trận mưa"></select><span id="modeText"></span>
+</div>
+<dialog id="sources" aria-label="Dữ liệu và nguồn"><button id="close">Đóng</button><div id="sourceContent"></div></dialog>
 <main>
  <section id="geo">
   <div class="frame">
-   <div role="region" id="map" aria-label="Bản đồ minh họa ba vùng ngập ở Hà Nội"></div>
-   <div class="place" data-icon="pin">Hà Nội <small>· Tọa độ và tuyến minh họa</small></div>
+   <div role="region" id="map" aria-label="Bản đồ Bách Khoa, Hai Bà Trưng"></div>
+   <form id="search"><input id="street" type="search" placeholder="Tìm tên đường" aria-label="Tên đường"><button>Tìm</button></form>
+   <span id="credit">© OpenStreetMap contributors</span>
    <div class="legend"><span class="wet"><i></i>Đang ngập</span><b>Nguy cơ 15 phút tới</b><span class="l0"><i></i>Thấp</span><span class="l1"><i></i>Vừa</span><span class="l2"><i></i>Cao</span></div>
-   <div class="zoom"><button id="home" data-icon="target" title="Xem toàn vùng" aria-label="Xem toàn vùng"></button><button id="plus" aria-label="Phóng to">+</button><button id="minus" aria-label="Thu nhỏ">−</button></div>
+   <div class="zoom"><button id="locate" title="Vị trí của tôi" aria-label="Vị trí của tôi" data-icon="pin"></button><button id="home" data-icon="target" title="Xem toàn vùng" aria-label="Xem toàn vùng"></button><button id="plus" aria-label="Phóng to">+</button><button id="minus" aria-label="Thu nhỏ">−</button></div>
   </div>
   <aside id="panel" aria-label="Thông tin khu vực">
    <button id="handle" aria-label="Mở bảng thông tin" aria-expanded="false" aria-controls="details"></button>
+   <section id="weather" hidden></section>
    <div id="summary">
     <h1 id="title">Đang tải trận mưa…</h1>
     <p id="subtitle"></p>
     <button id="suggest" data-icon="route"><span></span></button>
    </div>
-   <div id="details"><div id="cards"></div><p id="note"></p></div>
+   <div id="details"><div id="trip"><label>Từ cổng Bách Khoa đến <select id="destination"></select></label><p>Ô tô · Chưa tính kẹt xe. Tuyến ngoài điểm theo dõi chưa được đánh giá ngập.</p></div><section id="fact"></section><div id="cards"></div><p id="note"></p></div>
    <div id="narrative" hidden>
     <p>Trận mô phỏng được chọn để minh họa</p><h1 id="chapter"></h1>
     <p id="storyText" aria-live="polite"></p>
@@ -43,7 +50,7 @@
  <section id="sim" hidden>
   <div class="form"><h1>Mô phỏng trận mưa</h1><label>Kịch bản<select id="scenario"></select></label><form id="seedform"><label>Seed<input type="number" id="seed" required min="0"></label><button>Áp dụng</button></form></div>
   <div class="plots">
-   <article><h2>Mưa tại Nguyễn Trãi <small>mm/phút</small></h2><canvas id="rain" aria-label="Biểu đồ lượng mưa đo được" aria-describedby="rainSummary"></canvas><p id="rainSummary"></p></article>
+   <article><h2>Mưa mô phỏng <small>mm/phút</small></h2><canvas id="rain" aria-label="Biểu đồ lượng mưa đo được" aria-describedby="rainSummary"></canvas><p id="rainSummary"></p></article>
    <article><h2>Mực nước <small>cm</small></h2><canvas id="water" aria-label="Biểu đồ độ sâu đo được" aria-describedby="waterSummary"></canvas><div id="key"></div><p id="waterSummary"></p></article>
   </div>
   <article><h2>So sánh M0 / M1 / M2</h2><p id="resultinfo"></p>
@@ -94,5 +101,6 @@
  </article>
 </template>
 <script src="/static/leaflet/leaflet.js"></script>
+<script src="/static/hanoi.js"></script>
 <script src="/static/app.js"></script>
 </body></html>

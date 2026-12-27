@@ -7,7 +7,7 @@ const assert=require('node:assert/strict')
  for(const [width,height] of [[375,812],[768,1024],[1440,900]]){
   const p=await b.newPage({viewport:{width,height},reducedMotion:'reduce'})
   await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000')
-  await p.waitForSelector('.pin')
+  await p.waitForSelector('.dot')
   for(const t of ['map','routes','sim','story']){
    if(t==='story'){await p.click('#demo');await p.click('#pause')}
    else await p.click('[data-tab='+t+']')

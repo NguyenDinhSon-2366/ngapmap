@@ -1,0 +1,52 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
+const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome'})
+ try{
+ for(const [width,height] of [[375,812],[768,1024],[1440,900]]){
+  const p=await b.newPage({viewport:{width,height}})
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  p.setDefaultTimeout(8000)
+  await p.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort())
+  await p.goto(url)
+  await p.waitForSelector('#roads[data-ready]')
+  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')})
+  const audit=async name=>{
+   const issues=await p.evaluate(async()=> (await axe.run()).violations.map(v=>[v.id,v.impact,v.nodes.map(n=>n.target)]))
+   console.log(width,name,JSON.stringify(issues))
+   assert(!issues.some(v=>['serious','critical'].includes(v[1])))
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   await p.screenshot({path:'docs/screenshots/'+width+'-'+name+'.png'})
+  }
+  await p.fill('#street','bach mai');await p.press('#street','Enter')
+  assert.match(await p.inputValue('#street'),/Bạch Mai/)
+  await p.click('#home')
+  await p.locator('.leaflet-marker-icon').first().click()
+  assert.match(await p.textContent('#sourceContent'),/Cảnh báo trước|Đang tải/)
+  await p.waitForSelector('#sourceContent a')
+  await p.click('#close')
+  await p.click('#info');await audit('sources');await p.click('#close')
+  await p.selectOption('#mode','current')
+  await p.waitForSelector('#weather button')
+  if(width<921)await p.click('#handle')
+  assert(!/\bcm\b/.test(await p.locator('body').innerText()))
+  await audit('weather')
+  await p.selectOption('#mode','history')
+  await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
+  await p.selectOption('#event','14')
+  await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
+  assert.match(await p.textContent('#fact'),/47.6/)
+  await p.click('[data-tab=routes]')
+  if(width<921)await p.click('#handle')
+  await p.selectOption('#destination','1')
+  await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
+  assert.match(await p.textContent('#cards'),/Minh Khai/)
+  await p.click('#demo');await p.click('#pause')
+  for(let i=1;i<6;i++)await p.click('#next')
+  await p.click('#exit')
+  assert.deepEqual(errors,[])
+  await p.close()
+ }
+ }finally{await b.close()}
+})()

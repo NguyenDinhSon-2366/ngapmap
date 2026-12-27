@@ -16,11 +16,11 @@ def test_window_includes_15_not_onset():
 
 def test_routing_when_all_flooded():
     zones=[dict(data='Bình thường',state='Đang ngập',indices=[1.]*15,dry=None,retreat=10)]*3
-    assert study.picks(zones)==(2,None,None)
+    assert study.picks(zones)==(0,1,1)
     truth=np.zeros((3,30))
-    truth[2,13]=10
-    assert study.encounter(2,2,truth)
-    assert not study.encounter(2,3,truth)
+    truth[2,4]=10
+    assert study.encounter(0,2,truth)
+    assert not study.encounter(0,3,truth)
 
 
 def test_study_matches_web(tmp_path,monkeypatch):
@@ -33,7 +33,7 @@ def test_study_matches_web(tmp_path,monkeypatch):
         scores=[m.risk(r,p.theta,p.lag) for r,p in zip(rain,fixed)]
         for t,zones in study.departures(rain,water,fixed,scores):
             assert study.picks(zones)[2]==m.choose(frames[t]['zones'])['best']
-            assert t+11<len(frames)
+            assert t+study.LAST_ETA<len(frames)
 
 
 def test_published_summary():
