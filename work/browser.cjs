@@ -1,0 +1,45 @@
+const {chromium}=require('playwright-core'), assert=require('node:assert/strict')
+;(async()=>{
+const browser=await chromium.launch({channel:'chrome',headless:true})
+try{
+ for(const width of [1366,375]){
+  const page=await browser.newPage({viewport:{width,height:width===375?812:768}})
+  const errors=[]
+  page.on('console',msg=>{if(['error','warning'].includes(msg.type()))errors.push(msg.text())})
+  page.on('pageerror',e=>errors.push(String(e)))
+  page.setDefaultTimeout(4500)
+  await page.goto('http://127.0.0.1:8000')
+  const shot=async id=>{
+   await page.waitForTimeout(300)
+   await page.screenshot({path:'work/'+id+width+'.png',fullPage:true})
+   console.log(id,width,await page.locator('#notice').textContent(),errors)
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  }
+  await shot('map')
+  assert.equal(await page.locator('.pin').count(),3)
+  await page.click('#plus');await page.click('#home')
+  await page.click('[data-tab=routes]')
+  await shot('routes')
+  assert.equal(await page.locator('.route').count(),3)
+  await page.click('#route1')
+  await page.click('[data-tab=sim]')
+  await shot('sim')
+  await page.selectOption('#scenario','6')
+  await page.fill('#seed','321')
+  await page.click('#seedform button')
+  await page.waitForSelector('#time:text-is("Phút 0")')
+  await page.click('#speed button:last-child');await page.click('#play')
+  await page.waitForSelector('#time:text-is("Phút 1")')
+  await page.click('#play')
+  await page.click('[data-tab=map]')
+  await page.locator('#minute').press('ArrowRight')
+  await page.waitForSelector('#time:text-is("Phút 2")')
+  await page.locator('#vote0true').press('Enter')
+  await page.waitForSelector('#notice:text-matches("Đã ghi")')
+  await page.click('#vote0false')
+  await page.waitForTimeout(250)
+  assert.deepEqual(errors,[])
+  await page.close()
+ }
+}finally{await browser.close()}
+})()

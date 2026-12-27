@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NgậpMap · Theo dõi ngập cục bộ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/font/be.css"><link rel="stylesheet" href="/static/style.css">
+<body><header>
+ <strong class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#125544"/><path d="M9 18Q20 13 31 18M9 24Q14 21 20 24T31 24M11 30Q15 28 20 30T29 30M14 8l-2 4M21 7l-2 4M28 8l-2 4" stroke="white" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>Ngập<span>Map</span></strong>
+ <nav aria-label="Màn hình">
+  <button data-tab="map" data-icon="map" aria-current="page">Bản đồ</button>
+  <button data-tab="routes" data-icon="route">Chọn tuyến</button>
+  <button data-tab="sim" data-icon="chart">Mô phỏng</button>
+ </nav>
+ <span class="demo"><i></i>Dữ liệu mô phỏng</span>
+ <button id="demo" class="primary" data-icon="play">Xem demo</button>
+</header>
+<main>
+ <section id="geo">
+  <div class="frame">
+   <div role="region" id="map" aria-label="Bản đồ minh họa ba vùng ngập ở Hà Nội"></div>
+   <div class="place" data-icon="pin">Hà Nội <small>· Tọa độ và tuyến minh họa</small></div>
+   <div class="legend"><span class="wet"><i></i>Đang ngập</span><b>Nguy cơ 15 phút tới</b><span class="l0"><i></i>Thấp</span><span class="l1"><i></i>Vừa</span><span class="l2"><i></i>Cao</span></div>
+   <div class="zoom"><button id="home" data-icon="target" title="Xem toàn vùng" aria-label="Xem toàn vùng"></button><button id="plus" aria-label="Phóng to">+</button><button id="minus" aria-label="Thu nhỏ">−</button></div>
+  </div>
+  <aside id="panel" aria-label="Thông tin khu vực">
+   <button id="handle" aria-label="Mở bảng thông tin" aria-expanded="false" aria-controls="details"></button>
+   <div id="summary">
+    <h1 id="title">Đang tải trận mưa…</h1>
+    <p id="subtitle"></p>
+    <button id="suggest" data-icon="route"><span></span></button>
+   </div>
+   <div id="details"><div id="cards"></div><p id="note"></p></div>
+   <div id="narrative" hidden>
+    <p>Trận mô phỏng được chọn để minh họa</p><h1 id="chapter"></h1>
+    <p id="storyText" aria-live="polite"></p>
+    <div id="storyZone"></div><div id="steps"></div>
+    <div class="controls"><button id="pause" aria-label="Tạm dừng demo"></button><button id="next" class="primary">Bước sau</button><button id="exit">Thoát</button></div>
+   </div>
+  </aside>
+ </section>
+ <section id="sim" hidden>
+  <div class="form"><h1>Mô phỏng trận mưa</h1><label>Kịch bản<select id="scenario"></select></label><form id="seedform"><label>Seed<input type="number" id="seed" required min="0"></label><button>Áp dụng</button></form></div>
+  <div class="plots">
+   <article><h2>Mưa tại Nguyễn Trãi <small>mm/phút</small></h2><canvas id="rain" aria-label="Biểu đồ lượng mưa đo được" aria-describedby="rainSummary"></canvas><p id="rainSummary"></p></article>
+   <article><h2>Mực nước <small>cm</small></h2><canvas id="water" aria-label="Biểu đồ độ sâu đo được" aria-describedby="waterSummary"></canvas><div id="key"></div><p id="waterSummary"></p></article>
+  </div>
+  <article><h2>So sánh M0 / M1 / M2</h2><p id="resultinfo"></p>
+   <button hidden id="reloadResults">Thử lại</button><div class="plots results"><div id="table" tabindex="0" role="region" aria-label="Kết quả theo vùng và trận"></div><div><canvas id="bars" aria-label="So sánh precision và recall"></canvas><div class="chartkey"><span>Tỷ lệ báo đúng</span><span>Tỷ lệ phát hiện</span></div></div></div>
+   <p>M0 dùng ngưỡng chung · M1 dùng ngưỡng riêng cố định · M2 cập nhật sau mỗi trận.</p>
+   <details id="study">
+    <summary>Kiểm định 15 phút và hiệu quả chọn tuyến</summary>
+    <p id="studyInfo" role="status"></p>
+    <button id="studyRetry" hidden>Thử lại</button>
+    <div id="studyData" class="plots" hidden>
+     <section><h2>Dự báo trong 15 phút</h2>
+      <p>Chấm từng phút trước khi ngập lần đầu. Một cảnh báo đúng khi ngập bắt đầu trong 15 phút tiếp theo.</p>
+      <div id="b2"></div>
+      <p>Đánh giá riêng mô hình mưa. Phút thiếu mưa được tính là không phát cảnh báo mới.</p>
+     </section>
+     <section><h2>Ngập khi xe đi qua</h2>
+      <p>So sánh ba cách chọn tuyến khi đi ngay. Đo ngập trên các lượt có đề xuất, tại phút xe tới từng vùng.</p>
+      <div id="rq3"></div>
+      <p>“Cùng lượt” chỉ tính tỷ lệ gặp ngập khi cả ba cách đều có đề xuất. “Bỏ qua” là tỷ lệ lượt không có đề xuất.</p>
+      <p id="travel"></p>
+     </section>
+    </div>
+   </details>
+  </article>
+ </section>
+ <div id="messages" role="status" aria-live="polite"></div>
+ <footer>
+  <div class="controls">
+   <button id="play" disabled aria-label="Phát" class="primary"></button>
+   <button id="reset" aria-label="Làm lại" title="Làm lại" data-icon="reset"></button>
+   <b id="time"></b>
+  </div>
+  <div class="track"><input id="minute" type="range" aria-label="Phút mô phỏng" min="0" value="0">
+   <div id="ticks"></div><div id="events"></div>
+  </div>
+  <div id="speed" role="group" aria-label="Tốc độ mô phỏng"><button>1x</button><button>10x</button><button>60x</button></div>
+ </footer>
+</main>
+<template id="zone">
+ <article class="zone">
+  <div class="gauge" aria-hidden="true"><div class="tank"><div class="liquid"></div></div><div class="limit"><span>10</span> cm</div></div>
+  <div class="reading">
+   <div class="line"><h2></h2><span class="badge"></span></div>
+   <div class="line"><b class="depth"></b><span class="state"></span></div>
+   <p class="trend"></p><p class="quality"></p>
+   <div class="actions"><button>Báo ngập</button><button>Đã rút</button></div>
+  </div>
+ </article>
+</template>
+<script src="/static/leaflet/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body></html>

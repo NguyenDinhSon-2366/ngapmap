@@ -1,0 +1,382 @@
+[
+  {
+    "width": 375,
+    "height": 812,
+    "t": "map",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 536,
+    "errors": []
+  },
+  {
+    "width": 375,
+    "height": 812,
+    "t": "routes",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 536,
+    "errors": []
+  },
+  {
+    "width": 375,
+    "height": 812,
+    "t": "sim",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 536,
+    "errors": []
+  },
+  {
+    "width": 375,
+    "height": 812,
+    "t": "map-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 536,
+    "errors": []
+  },
+  {
+    "width": 375,
+    "height": 812,
+    "t": "routes-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 536,
+    "errors": []
+  },
+  {
+    "width": 375,
+    "height": 812,
+    "t": "story",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 536,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "t": "map",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 307,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "t": "routes",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 307,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "t": "sim",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 307,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "t": "map-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 307,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "t": "routes-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 307,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "t": "story",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 307,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "t": "map",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 296,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "t": "routes",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 296,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "t": "sim",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 296,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "t": "story",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 296,
+    "errors": []
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "t": "map",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 432,
+    "errors": []
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "t": "routes",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 432,
+    "errors": []
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "t": "sim",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 432,
+    "errors": []
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "t": "map-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 432,
+    "errors": []
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "t": "routes-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 432,
+    "errors": []
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "t": "story",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 432,
+    "errors": []
+  },
+  {
+    "width": 667,
+    "height": 375,
+    "t": "map",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 256,
+    "errors": []
+  },
+  {
+    "width": 667,
+    "height": 375,
+    "t": "routes",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 256,
+    "errors": []
+  },
+  {
+    "width": 667,
+    "height": 375,
+    "t": "sim",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 256,
+    "errors": []
+  },
+  {
+    "width": 667,
+    "height": 375,
+    "t": "map-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 256,
+    "errors": []
+  },
+  {
+    "width": 667,
+    "height": 375,
+    "t": "routes-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 256,
+    "errors": []
+  },
+  {
+    "width": 667,
+    "height": 375,
+    "t": "story",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 256,
+    "errors": []
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "t": "map",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 281,
+    "errors": []
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "t": "routes",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 281,
+    "errors": []
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "t": "sim",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 281,
+    "errors": []
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "t": "map-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 281,
+    "errors": []
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "t": "routes-open",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 281,
+    "errors": []
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "t": "story",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 281,
+    "errors": []
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "t": "map",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 227,
+    "errors": []
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "t": "routes",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 227,
+    "errors": []
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "t": "sim",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 227,
+    "errors": []
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "t": "story",
+    "overflow": 0,
+    "issues": [],
+    "violations": [],
+    "ready": 227,
+    "errors": []
+  }
+]

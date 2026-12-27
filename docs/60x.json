@@ -1,0 +1,50 @@
+[
+  {
+    "width": 375,
+    "height": 812,
+    "minutes": [
+      "Phút 78",
+      "Phút 81",
+      "Phút 84"
+    ],
+    "tasks": [],
+    "errors": [],
+    "calls": [
+      "http://127.0.0.1:8031/api/settings",
+      "http://127.0.0.1:8031/api/results",
+      "http://127.0.0.1:8031/api/replay"
+    ]
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "minutes": [
+      "Phút 78",
+      "Phút 81",
+      "Phút 84"
+    ],
+    "tasks": [],
+    "errors": [],
+    "calls": [
+      "http://127.0.0.1:8031/api/settings",
+      "http://127.0.0.1:8031/api/results",
+      "http://127.0.0.1:8031/api/replay"
+    ]
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "minutes": [
+      "Phút 78",
+      "Phút 81",
+      "Phút 84"
+    ],
+    "tasks": [],
+    "errors": [],
+    "calls": [
+      "http://127.0.0.1:8031/api/settings",
+      "http://127.0.0.1:8031/api/results",
+      "http://127.0.0.1:8031/api/replay"
+    ]
+  }
+]

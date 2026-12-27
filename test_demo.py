@@ -1,0 +1,211 @@
+import numpy as np
+import pytest
+from model import threshold, sample, projected, storm, cost, risk, status, choose, rolling
+import config as c
+
+
+def test_threshold():
+    data = [(25, False), (32, True)]
+    assert threshold(data) == 28.5
+    data.append((80, True))
+    assert threshold(data) == 28.5
+    data.append((42, False))
+    assert threshold(data) == 32
+    assert threshold([(8, False)]) == c.DEFAULT
+
+
+def test_peak():
+    assert sample(np.array([0, 40, 20]), np.array([0, 0, 10])).peak == 40
+
+
+def test_projection():
+    rain = np.array([.8]*10 + [1.2]*5)
+    assert projected(rain)[-1, 14] == pytest.approx(32)
+    rain = np.repeat([0., 2, 2, 0, 0, 1], 5)
+    assert max(projected(rain)[-1]) == 30
+
+
+def test_cost():
+    assert cost(15, [('A', .7)]) == 29
+    assert cost(22, [('A', .05)]) == 23
+    for n in (1, 5, 10):
+        assert cost(15, [('A', .7)]*n) == 29
+
+
+def test_causal():
+    rain = np.ones(70)
+    first = risk(rain, 20, 10)
+    rain[21:] = 10
+    np.testing.assert_equal(first[:21], risk(rain, 20, 10)[:21])
+
+
+def test_simulation():
+    for scenario in c.SCENARIOS:
+        r, d, x, y = storm(scenario, 9, 0)
+        np.testing.assert_equal((x,y), storm(scenario,9,0)[2:])
+        assert d.min() >= 0 and d[:,-1].max() < 10
+
+
+def test_missing():
+    assert status([11, np.nan], [])['state'] == 'Đang ngập'
+    assert status([11]+[0]*14, [])['state'] == 'Đang ngập'
+    assert status([11]+[0]*15, [])['state'] == 'Đã rút'
+    assert choose([dict(data='Không có dữ liệu')]*3)['best'] is None
+
+def test_update_order(monkeypatch):
+    import experiment as e
+    calls = []
+    fit,score = e.profiles,e.score
+    def record_fit(history,*args):
+        calls.append(('fit',len(history[0])))
+        return fit(history,*args)
+    def record_score(*args):
+        calls.append('score')
+        return score(*args)
+    class Writer:
+        def writerow(self,row):
+            calls.append('saved')
+    monkeypatch.setattr(e,'profiles',record_fit)
+    monkeypatch.setattr(e,'score',record_score)
+    monkeypatch.setattr(c,'TOTAL',c.TRAIN+2)
+    e.evaluate(1,0,Writer())
+    assert calls == [('fit',20)]*2 + ['score','saved']*18 + [('fit',21)] + ['score','saved']*18 + [('fit',22)]
+
+
+def test_reset_and_missing():
+    r = np.r_[np.ones(30),np.zeros(60)]
+    values = risk(r,28,6)
+    assert values[34].max()>=1 and values[60].max()<.8
+    r[31]=np.nan
+    assert np.isnan(risk(r,28,6)[31]).all()
+
+
+def test_arrival_and_flood():
+    base = dict(data='Bình thường',state='Chưa ghi nhận',indices=[.1]*14+[1.1])
+    other = dict(data='Mâu thuẫn')
+    assert choose([base,other,other])['routes'][0]['score'] == 17
+    wet = dict(base,state='Đang ngập',dry=None,retreat=15)
+    assert choose([wet,other,other])['routes'][0]['blocked']
+    wet['dry']=14
+    r=choose([wet,other,other])
+    assert r['best'] is None and 'kiểm tra lại' in r['routes'][0]['reasons'][0]
+
+
+def test_reports(tmp_path,monkeypatch):
+    from fastapi.testclient import TestClient
+    import app
+    monkeypatch.setattr(c,'DB',tmp_path/'tmp.db')
+    client=TestClient(app.app)
+    params=dict(scenario=1,seed=0,minute=0,session='a'*32)
+    def zone():
+        return client.get('/api/state',params=params).json()['zones'][0]
+    report=dict(**params,device='a'*32,flooded=True,zone=0)
+    for _ in range(2):
+        assert client.post('/api/reports',json=report).status_code==200
+    assert zone()['votes']==1 and zone()['data']=='Bình thường'
+    client.post('/api/reports',json=dict(report,device='b'*32))
+    assert zone()['data']=='Mâu thuẫn'
+    client.post('/api/reports',json=dict(report,flooded=False))
+    assert zone()['data']=='Bình thường'
+    params['minute']=c.REPORT_TTL
+    assert zone()['votes']==0
+    for key,value in [('seed',-1),('device','?'),('minute',10000),('zone',3),('scenario',7),('flooded',1)]:
+        assert client.post('/api/reports',json=dict(report,**{key:value})).status_code==422
+    assert client.get('/api/routes',params=params).status_code==200
+    assert client.get('/api/state',params=dict(params,minute=-1)).status_code==422
+
+
+def test_scoring():
+    from experiment import score,metrics
+    assert score(20,1)==(1,0,0,19)
+    assert score(20,20)==(0,1,0,None)
+    assert score(None,5)==(0,0,1,None)
+    assert np.isnan(metrics([score(None,None)])[[0,1,4]]).all()
+
+
+def test_conflicting_reports_preserve_alert():
+    assert status([11,np.nan], [[],[True,True,False,False]])['state']=='Đang ngập'
+    assert status([np.nan],[[True,True]])['state']=='Đang ngập'
+
+
+def test_old_peak_is_released_after_subthreshold_storm():
+    assert risk(np.r_[np.ones(24),np.zeros(65)],28,6)[-1].max()<.8
+
+
+def test_replay(tmp_path,monkeypatch):
+    from fastapi.testclient import TestClient
+    import app
+    monkeypatch.setattr(c,'DB',tmp_path/'replay.db')
+    client = TestClient(app.app)
+    params = dict(scenario=c.STORY_SCENARIO,seed=c.STORY_SEED,session='a'*32)
+    def fetch(**kw):
+        return client.get('/api/replay',params=dict(params,**kw)).json()
+    replay = fetch()
+    frames = replay['frames']
+    assert len(frames)==replay['end']+1
+    assert replay['story'] == [5, 9, 16, 24, 27, 138]
+    a,b,d,e,f,g = replay['story']
+    assert 0<a<b<d<e<f<g
+    z=replay['focus']
+    assert frames[a]['rain']>0 and all(p['state']!='Đang ngập' for p in frames[a]['zones'])
+    assert frames[b]['zones'][z]['risk']==2 and frames[b]['zones'][z]['state']!='Đang ngập'
+    assert frames[d-1]['best']==z and frames[d]['best'] not in (None,z)
+    assert frames[d]['routes'][z]['score']>frames[d-1]['routes'][z]['score']
+    assert frames[e]['routes'][z]['blocked'] and frames[e]['zones'][z]['state']=='Đang ngập'
+    assert frames[f]['rain']==0 and frames[f]['zones'][z]['state']=='Đang ngập'
+    assert frames[g]['zones'][z]['state']=='Đã rút'
+    for t in [a,b,d,e,f,g]:
+        now=client.get('/api/state',params=dict(params,minute=t)).json()
+        assert now['best']==frames[t]['best']
+        assert [v['risk'] for v in now['zones']]==[v['risk'] for v in frames[t]['zones']]
+    assert client.post('/api/reports',json=dict(params,device='b'*32,minute=b,zone=z,flooded=True)).is_success
+    own=fetch()['frames']
+    assert own[b]['zones'][z]['votes']==1 and own[:b]==frames[:b]
+    assert fetch(session='f'*32)['frames']==frames
+    assert client.get('/api/replay',params=dict(params,session='bad')).status_code==422
+
+
+@pytest.mark.parametrize('scenario',list(c.SCENARIOS))
+def test_replay_prefix(scenario, tmp_path, monkeypatch):
+    """Khung của cả trận phải khớp khi chỉ cấp số đo tới phút t."""
+    import app
+    monkeypatch.setattr(c,'DB',tmp_path/'prefix.db')
+    session='c'*32
+    frames=app.frames_for(scenario,0,session)
+    for minute in (0,6,25,75,len(frames)-1):
+        frame=app.frames_for(scenario,0,session,minute)[-1]
+        assert frames[minute]==frame
+        assert choose(frames[minute]['zones'])==choose(frame['zones'])
+
+
+def test_no_experiment_on_request(tmp_path,monkeypatch):
+    import app
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(c,'RESULTS',tmp_path)
+    client=TestClient(app.app)
+    assert client.get('/api/results').json()==[]
+    assert not list(tmp_path.iterdir())
+    assert client.get('/api/replay',params={'scenario':1,'seed':0}).status_code==422
+    assert client.get('/api/replay',params={'scenario':7,'seed':0,'session':'a'*32}).status_code==422
+
+
+
+@pytest.mark.parametrize('theta', [0, -1, np.nan, np.inf])
+def test_invalid_threshold(theta):
+    with pytest.raises(ValueError,match='ngưỡng'):
+        risk(np.ones(4),theta,10)
+
+
+def test_database_unavailable(tmp_path, monkeypatch):
+    import app
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(c,'DB',tmp_path)
+    client = TestClient(app.app,raise_server_exceptions=False)
+    params = dict(scenario=1,seed=0,session='a'*32)
+    read = client.get('/api/replay',params=params)
+    write = client.post('/api/reports',json=dict(params,device='b'*32,minute=4,zone=0,flooded=True))
+    for response in (read,write):
+        assert response.status_code==503
+        assert str(tmp_path) not in response.text
+    monkeypatch.setattr(c,'DB',tmp_path/'ok.db')
+    assert client.get('/api/replay',params=params).is_success

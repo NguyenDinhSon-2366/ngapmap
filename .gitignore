@@ -1,0 +1,9 @@
+.venv/
+*.sqlite*
+__pycache__/
+.pytest_cache/
+audit/
+work/*
+!work/*.cjs
+!work/package*.json
+work/compare-v2.cjs

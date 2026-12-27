@@ -1,0 +1,559 @@
+const $=id=>document.getElementById(id)
+const fmt=n=>n==null?'—':n.toLocaleString('vi-VN',{maximumFractionDigits:1})
+const icons={
+ reset:'M4 5v6h6M4 11a8 8 0 1 1 2 7',next:'M9 5l7 7-7 7',
+ map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16M15 5v16',
+ route:'M7 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M17 6a2.5 2.5 0 1 1 5 0 2.5 2.5 0 1 1-5 0M7 18h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h10',
+ chart:'M3 3v18h18M8 16v-5M13 16V5M18 16V9',
+ pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v4M12 18v4M2 12h4M18 12h4M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ drop:'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z',
+ wave:'M2 9q3-3 6 0t7 0 7 0M2 15q3-3 6 0t7 0 7 0',
+ check:'M20 6L9 17l-5-5',play:'M7 4v16l13-8z',pause:'M6 4h4v16H6zM14 4h4v16h-4z'
+}
+function icon(type){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ const path=document.createElementNS(svg.namespaceURI,'path')
+ for(const [k,v] of Object.entries({width:19,height:19,viewBox:'0 0 24 24',fill:['play','pause'].includes(type)?'currentColor':'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true}))svg.setAttribute(k,v)
+ path.setAttribute('d',icons[type]);svg.append(path);return svg
+}
+document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.icon)))
+function el(tag,cls='',text=''){
+ const node=document.createElement(tag);node.className=cls;node.textContent=text;return node
+}
+let resultError='',cfg,results=[],replay,data,tab=sessionStorage.tab||'map',selected=null
+let request=0,controller,playing=false,speed=1,clock=0,previous=0,story=null,report=null
+const mobile=matchMedia('(max-width:920px)')
+const uid=()=>crypto.randomUUID().replaceAll('-','')
+const session=sessionStorage.session ||= uid()
+const device=localStorage.device ||= uid()
+const colors=['#1179ae','#125544','#686175']
+const map=L.map('map',{crs:L.CRS.Simple,attributionControl:false,zoomControl:false,zoomSnap:0,maxZoom:2,minZoom:-2,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false})
+const pos=([x,y])=>[-y,x]
+let base
+const markers=[],lines=L.layerGroup().addTo(map)
+let lineKey=''
+function center(){
+ const {x,y}=map.getSize()
+ if(!x||!y){map.setView(pos([500,350]),0,{animate:false});return}
+ const routes=tab==='routes'||story?.index>=2
+ const short=y<300
+ const width=routes?780:690
+ // Reserve space above the northern marker for its label and below the southern marker for the legend.
+ const fitY=short&&!routes?Math.max(.25,(y-132)/267):y/(routes?760:640)
+ const zoom=Math.log2(Math.min(x/width,fitY))
+ const cx=short&&x<380?560:routes?506:mobile.matches?531:500
+ map.setView(pos([cx,short&&!routes?354:380]),zoom,{animate:false})
+}
+function background(){
+ if(base)base.remove()
+ message('base')
+ base=L.imageOverlay('/static/map.svg',[[-cfg.height,0],[0,cfg.width]]).addTo(map)
+ base.on('error',()=>message('base','Thiếu nền bản đồ. Điểm và tuyến vẫn hiển thị.',background))
+}
+$('home').onclick=center
+$('plus').onclick=()=>map.zoomIn(.5)
+$('minus').onclick=()=>map.zoomOut(.5)
+function initMap(){
+ center();background()
+ map.setMaxBounds([[-cfg.height-90,-120],[100,cfg.width+120]])
+ data.zones.forEach((z,i)=>{
+  const body=el('div'),label=el('div','pin',z.name+' '),value=el('b')
+  label.append(value);body.append(el('span','dot'),label)
+  const marker=L.marker(pos([z.x,z.y]),{icon:L.divIcon({html:body,className:'',iconSize:[44,44]}),title:z.name})
+  marker.addTo(map).on('click',()=>select(i))
+  const target=marker.getElement()
+  target.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(i)}}
+  markers.push({body,value,target})
+ })
+}
+function drawMap(){
+ data.zones.forEach((z,i)=>{
+  const {body,value,target}=markers[i]
+  const wet=z.state==='Đang ngập'
+  body.className=wet?'wet':'l'+z.risk
+  value.textContent=(wet?'Ngập':cfg.levels[z.risk]??'Chưa rõ')+' · '+fmt(z.depth)+' cm'
+  target.setAttribute('aria-label',z.name+' '+value.textContent)
+ })
+ const active=selected??data.best
+ const showRoutes=tab==='routes'||story?.index>=2
+ const key=String(showRoutes)+data.best+active+data.routes.map(r=>+r.blocked).join('')
+ if(lineKey===key)return
+ lines.clearLayers();lineKey=key
+ if(!showRoutes)return
+ for(const i of [0,1,2].sort((a,b)=>Number(a===active)-Number(b===active))){
+  const points=replay.paths[i].map(pos)
+  L.polyline(points,{weight:10,color:'white',opacity:.95,interactive:false}).addTo(lines)
+  const blocked=data.routes[i].blocked
+  L.polyline(points,{weight:i===active?7:5,color:blocked?'#af2b24':i===data.best?'#105842':'#626d76',
+    dashArray:blocked?'4 7':i===data.best?null:'10 8',interactive:false}).addTo(lines)
+ }
+ for(const [point,text] of [[replay.paths[0][0],'A'],[replay.paths[0].at(-1),'B']]){
+  L.marker(pos(point),{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:el('b','end',text),iconSize:[30,30]})}).addTo(lines)
+ }
+}
+function expand(on){
+ $('panel').classList.toggle('open',on)
+ $('handle').setAttribute('aria-expanded',on)
+ $('handle').setAttribute('aria-label',on?'Thu gọn bảng thông tin':'Mở bảng thông tin')
+ $('panel').scrollTop=0
+}
+let startY,dragged
+$('handle').onpointerdown=e=>{startY=e.clientY;dragged=false;e.currentTarget.setPointerCapture(e.pointerId)}
+$('handle').onpointerup=e=>{
+ if(Math.abs(e.clientY-startY)>20){dragged=true;expand(e.clientY<startY)}
+}
+$('handle').onclick=e=>{if(!dragged||!e.detail)expand(!$('panel').classList.contains('open'));dragged=false}
+function select(i){
+ if(story)return
+ selected=i
+ if(tab==='map'){
+  map.panTo(pos([data.zones[i].x,data.zones[i].y]),{animate:false})
+  expand(true)
+ }else if(mobile.matches)expand(false)
+ render()
+ if(tab==='map')$('cards').children[i].scrollIntoView({block:'nearest'})
+}
+function message(key,text,retry){
+ $('msg-'+key)?.remove()
+ if(!text)return
+ const box=el('div','',text);box.id='msg-'+key
+ if(retry){
+  const button=el('button','','Thử lại')
+  button.onclick=retry;box.append(button)
+ }else if(key!=='load')setTimeout(()=>box.remove(),3500)
+ $('messages').append(box)
+}
+async function get(url,options){
+ const response=await fetch(url,options)
+ if(!response.ok)throw Error(String(response.status))
+ return response.json()
+}
+function failure(e){
+ return e instanceof TypeError||!navigator.onLine?'Mất kết nối. Kiểm tra mạng và máy chủ.':'Máy chủ gặp lỗi. Hãy thử lại.'
+}
+let lastSend=0
+async function send(i,flooded,retry=false){
+ if(report?.busy||story||!replay||controller)return
+ if(!retry){
+  if(Date.now()-lastSend<650)return
+  lastSend=Date.now()
+  play(false)
+  report={payload:{session,device,scenario:replay.scenario,seed:replay.seed,minute:data.minute,zone:i,flooded}}
+ }
+ const current=report
+ current.busy=true
+ $('play').disabled=true
+ message('report')
+ render()
+ try{
+  await get('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(current.payload)})
+  if(report!==current)return
+  report=null
+  message('saved','Đã ghi nhận tại '+data.zones[i].name+' · phút '+current.payload.minute)
+  await load(replay.scenario,replay.seed,data.minute)
+ }catch(e){
+  if(report!==current)return
+  current.busy=false;$('play').disabled=false;render()
+  message('report','Chưa gửi được. '+failure(e),()=>send(i,flooded,true))
+ }
+}
+function buildCards(){
+ $('cards').replaceChildren()
+ for(const [i,z] of data.zones.entries()){
+  if(tab==='map'){
+   const card=$('zone').content.firstElementChild.cloneNode(true)
+   card.querySelector('h2').textContent=z.name
+   card.querySelectorAll('button').forEach((b,k)=>{
+    b.id='vote'+i+(!k);b.setAttribute('aria-label',b.textContent+' tại '+z.name)
+    b.prepend(icon(k?'check':'wave'));b.onclick=()=>send(i,!k)
+   })
+   $('cards').append(card)
+  }else{
+   const button=el('button','route')
+   button.id='route'+i
+   const row=el('span','line')
+   row.append(el('strong','',data.routes[i].name),el('span','badge'))
+   button.append(row,el('span','details'),el('p'))
+   button.onclick=()=>select(i);$('cards').append(button)
+  }
+ }
+}
+function renderZone(card,z,i){
+ const node=sel=>card.querySelector(sel)
+ const wet=z.state==='Đang ngập'
+ card.className='zone l'+z.risk+(wet?' flooded':'')+(selected===i?' selected':'')
+ node('.depth').textContent=fmt(z.depth)+' cm'
+ node('.state').textContent=z.state
+ node('.state').classList.toggle('wet',wet)
+ node('.badge').textContent=z.risk<0?'Chưa rõ':'Nguy cơ '+cfg.levels[z.risk].toLowerCase()
+ node('.trend').textContent=z.trend+' · '+(z.minute==null?'Chưa có số đo':'Cập nhật phút '+z.minute)
+ node('.quality').textContent=[z.data!=='Bình thường'?z.data:'',z.low?'Tin cậy thấp':'',z.votes===1?'1 phản ánh · 1/2 thiết bị xác nhận':z.votes?z.votes+' phản ánh':''].filter(Boolean).join(' · ')
+ const scale=Math.max(cfg.flood*2,Math.ceil(z.depth/10)*10)
+ node('.liquid').classList.toggle('above',z.depth>=cfg.flood)
+ node('.liquid').style.height=(z.depth??0)/scale*100+'%'
+ node('.gauge').style.setProperty('--limit',cfg.flood/scale*100+'%')
+ node('.gauge span').textContent=cfg.flood
+ card.querySelectorAll('button').forEach((b,k)=>{
+  b.disabled=!!report?.busy
+  b.classList.toggle('pending',report?.payload.zone===i&&report.payload.flooded===!k)
+ })
+}
+function renderRoute(card,r,i){
+ const best=i===data.best
+ card.setAttribute('aria-pressed',i===(selected??data.best))
+ card.className='route '+(best?'l0':r.blocked?'l2':'l-1')
+ card.querySelector('.badge').textContent=best?'Đề xuất':r.blocked?'Loại tuyến':r.score==null?'Chưa xếp hạng':'Thay thế'
+ card.querySelector('.details').textContent=r.minutes+' phút đi · Chi phí '+fmt(r.score)
+ card.querySelector('p').textContent=r.reasons.join(' / ')
+}
+function panel(){
+ const route=tab==='routes',best=data.routes[data.best]
+ const wet=data.zones.filter(z=>z.state==='Đang ngập')
+ const high=data.zones.filter(z=>z.risk===2)
+ const danger=wet.length?wet:high
+ const summary=danger.length>1?danger.length+' vùng':danger[0]?.name
+ $('title').textContent=route?(best?'Nên đi qua '+best.name.slice(4):'Không có đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
+ $('subtitle').textContent=route?(best?best.minutes+' phút đi · Chi phí thấp nhất khi khởi hành ngay':'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
+  wet.length?'Nước chưa rút · Theo dõi 15 phút tới':high.length?'Nguy cơ cao trong 15 phút tới':data.zones.some(z=>z.risk<0)?'Thiếu dữ liệu dự báo 15 phút tới':'Chưa có cảnh báo cao trong 15 phút tới'
+ $('suggest').hidden=route
+ $('suggest').querySelector('span').textContent=best?'Đi qua '+best.name.slice(4)+' · '+best.minutes+' phút':'Không có đề xuất · Xem tuyến'
+ if(!$('cards').childElementCount)buildCards()
+ const cards=$('cards')
+ if(route){
+  const rank=i=>i===data.best?0:data.routes[i].blocked?3:data.routes[i].score==null?2:1
+  const order=data.routes.map((_,i)=>i).sort((a,b)=>rank(a)-rank(b))
+  const focus=document.activeElement
+  order.forEach((i,pos)=>{
+   const card=$('route'+i)
+   renderRoute(card,data.routes[i],i)
+   if(cards.children[pos]!==card)cards.insertBefore(card,cards.children[pos])
+  })
+  if(cards.contains(focus)&&document.activeElement!==focus)focus.focus({preventScroll:true})
+ }else Array.from(cards.children).forEach((card,i)=>renderZone(card,data.zones[i],i))
+ $('note').textContent=route?'Điểm giả định thấp / vừa / cao: '+cfg.points.map(fmt).join(' / ')+'. Chi phí = phút đi + '+cfg.penalty+' × tổng điểm theo vùng.':'Vạch '+cfg.flood+' cm là ngưỡng ngập. Mỗi thiết bị chỉ tính phản ánh mới nhất.'
+}
+
+function timeline(){
+ $('time').textContent='Phút '+data.minute
+ $('minute').value=data.minute
+ $('minute').setAttribute('aria-valuetext','Phút '+data.minute+' trên '+replay.end)
+ $('events').replaceChildren()
+ $('ticks').replaceChildren()
+ for(const [label,t,cls] of replay.marks){
+  if(t<0||t>data.minute)continue
+  const tick=el('i',cls)
+  tick.style.left=t/replay.end*100+'%'
+  $('ticks').append(tick)
+  $('events').append(el('span',cls,label+' '+t+'′'))
+ }
+}
+function render(){
+ if(!replay)return
+ data=replay.frames[Math.min(Math.floor(clock),replay.end)]
+ timeline()
+ if(tab==='sim'){
+  charts()
+ }else{
+  drawMap()
+  if(!story)panel()
+ }
+}
+function view(name){
+ tab=name;selected=null;expand(false)
+ document.querySelectorAll('nav button').forEach(b=>{
+  if(b.dataset.tab===tab)b.setAttribute('aria-current','page')
+  else b.removeAttribute('aria-current')
+ })
+ if(!story)sessionStorage.tab=tab
+ $('geo').hidden=tab==='sim';$('sim').hidden=tab!=='sim'
+ $('cards').replaceChildren()
+ $('geo').classList.toggle('routing',tab==='routes')
+ if(tab!=='sim'){map.invalidateSize({animate:false});center()}
+ render()
+}
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
+ if(story)exitStory(false)
+ view(b.dataset.tab)
+}
+$('suggest').onclick=()=>view('routes')
+let raf
+function animate(now){
+ if(!playing)return
+ // Mốc khung hình đầu có thể sớm hơn thao tác nhấn Phát trong cùng khung. 
+ const dt=Math.max(0,now-previous)/1000;previous=Math.max(now,previous)
+ if(story){
+  story.elapsed+=dt
+  if(story.elapsed>=cfg.stepSeconds)advance()
+ }else{
+  clock=Math.min(replay.end,clock+dt*speed/60)
+  if(Math.floor(clock)!==data.minute)render()
+  if(clock>=replay.end)play(false)
+ }
+ if(playing)raf=requestAnimationFrame(animate)
+}
+function play(on){
+ playing=on
+ cancelAnimationFrame(raf)
+ const btn=story?$('pause'):$('play')
+ btn.replaceChildren(icon(on?'pause':'play'))
+ btn.setAttribute('aria-label',(on?'Dừng':'Phát')+(story?' demo':''))
+ if(on){previous=performance.now();raf=requestAnimationFrame(animate)}
+}
+$('play').onclick=()=>{
+ if(!replay||controller||report?.busy)return
+ if(clock>=replay.end){clock=0;render()}
+ play(!playing)
+}
+$('minute').oninput=e=>{if(replay){clock=+e.target.value;render()}}
+$('reset').onclick=()=>{play(false);clock=0;selected=null;render()}
+for(const b of $('speed').children)b.onclick=()=>{
+ speed=parseInt(b.textContent)
+ for(const btn of $('speed').children)btn.setAttribute('aria-pressed',btn===b)
+}
+$('speed').firstChild.click()
+function step(index){
+ story.index=index;story.elapsed=0
+ const times=replay.story,z=replay.focus
+ clock=times[index];center();render()
+ const area=data.zones[z],name=area.name
+ const chapters=['Mưa bắt đầu','Cảnh báo sớm','Đổi tuyến','Đường đã ngập','Mưa tạm tạnh, nước còn','Nước đã rút']
+ $('chapter').textContent=(index+1)+'/6 · '+chapters[index]+' · Phút '+clock
+ const texts=[
+  'Mưa tại '+data.zones[0].name+' đạt '+fmt(data.rain)+' mm/phút. Chưa ghi nhận vùng nào ngập.',
+  name+' có nguy cơ ngập cao trong 15 phút tới. Mực nước hiện tại '+fmt(area.depth)+' cm.',
+  'Nguy cơ trên '+name+' tăng khi xe tới. Chuyển sang '+data.routes[data.best]?.name.slice(4)+' vì chi phí thấp hơn.',
+  name+' ngập '+fmt(area.depth)+' cm. Loại tuyến đi qua đây.',
+  name+' còn ngập '+fmt(area.depth)+' cm. Cảnh báo vẫn được giữ.',
+  'Nước đã rút tại '+name+'. Hệ thống đã báo trước '+(times[3]-times[1])+' phút.'
+ ]
+ $('storyText').textContent=texts[index]
+ const lead=$('storyZone')
+ if(!lead.childElementCount){
+  const card=$('zone').content.firstElementChild.cloneNode(true)
+  card.querySelector('h2').textContent=name
+  lead.append(card)
+ }
+ renderZone(lead.firstElementChild,area,z)
+ $('steps').replaceChildren(...times.map((_,i)=>el('span',i<=index?'done':'')))
+ $('next').textContent=index===5?'Kết thúc':'Bước sau'
+}
+function advance(){
+ if(story.index<5)step(story.index+1)
+ else if(playing){play(false);$('next').textContent='Kết thúc';$('pause').setAttribute('aria-label','Phát lại demo')}
+}
+function exitStory(restore=true){
+ play(false)
+ const saved=story;story=null
+ document.body.classList.remove('story')
+ $('narrative').hidden=true;$('demo').disabled=false
+ replay=saved.replay;clock=saved.clock;$('minute').max=replay.end
+ $('scenario').value=replay.scenario;$('seed').value=replay.seed
+ $('demo').focus()
+ if(restore)view(saved.tab)
+}
+$('pause').onclick=()=>{
+ if(!playing&&story.elapsed>=cfg.stepSeconds)step(0)
+ play(!playing)
+}
+$('next').onclick=()=>story.index===5?exitStory():advance()
+$('exit').onclick=()=>exitStory()
+document.onkeydown=e=>{if(e.key==='Escape'){if(story)exitStory();else expand(false)}}
+$('demo').onclick=()=>{if(cfg&&replay&&!story)load(cfg.storyScenario,cfg.storySeed,0,true)}
+async function load(scenario,seed,minute=0,demo=false){
+ const id=++request
+ play(false)
+ controller?.abort()
+ controller=new AbortController()
+ $('play').disabled=true
+ const retry=()=>load(scenario,seed,minute,demo)
+ message('load','Đang tải trận mưa…')
+ message('report');report=null
+ $('geo').setAttribute('aria-busy','true')
+ $('sim').setAttribute('aria-busy','true')
+ try{
+  const params=new URLSearchParams({scenario,seed,session:demo?uid():session})
+  const next=await get('/api/replay?'+params,{signal:controller.signal})
+  if(id!==request)return
+  if(demo&&next.story.length!==6)throw Error('story')
+  const frames=next.frames
+  next.marks=[
+   ['Mưa',frames.findIndex(f=>f.rain>0),''],
+   ['Cảnh báo',frames.findIndex(f=>f.zones.some(z=>z.risk===2)),'l1'],
+   ['Ngập',frames.findIndex(f=>f.zones.some(z=>z.state==='Đang ngập')),'l2'],
+   ['Rút',frames.findIndex(f=>f.zones.some(z=>z.state==='Đã rút')),'l0']
+  ]
+  next.rain=frames.map(f=>f.rain)
+  next.depth=frames[0].zones.map((_,i)=>frames.map(f=>f.zones[i].depth))
+  if(demo)story={replay,clock,tab}
+  replay=next;clock=Math.min(next.end,minute);data=frames[clock]
+  $('minute').max=next.end
+  if(!markers.length)initMap()
+  if(demo){
+   $('demo').disabled=true
+   document.body.classList.add('story')
+   $('narrative').hidden=false
+   view('map');step(0);play(true);$('pause').focus()
+  }else{
+   sessionStorage.scenario=scenario;sessionStorage.seed=seed
+   $('scenario').value=scenario;$('seed').value=seed
+   if(minute===0)selected=null
+   render()
+  }
+  message('load')
+ }catch(e){
+  if(id===request){
+   if(replay){$('scenario').value=replay.scenario;$('seed').value=replay.seed}
+   message('load',failure(e),retry)
+  }
+ }finally{
+  if(id===request){controller=null;$('play').disabled=!replay;$('geo').setAttribute('aria-busy','false');$('sim').setAttribute('aria-busy','false')}
+ }
+}
+$('scenario').onchange=()=>{
+ if($('seedform').reportValidity())load(+$('scenario').value,+$('seed').value)
+ else if(replay)$('scenario').value=replay.scenario
+}
+$('seedform').onsubmit=e=>{
+ e.preventDefault();load(+$('scenario').value,+$('seed').value)
+}
+async function loadResults(){
+ try{
+  results=await get('/api/results');resultError=''
+  if(tab==='sim'&&replay)render()
+ }catch(e){resultError=failure(e);$('resultinfo').textContent=resultError;$('reloadResults').hidden=false}
+}
+$('reloadResults').onclick=loadResults
+window.onoffline=()=>message('offline','Mất mạng. Có thể tiếp tục xem trận đã tải.',()=>navigator.onLine?message('offline'):window.onoffline())
+window.ononline=()=>message('offline')
+async function start(){
+ try{
+  cfg=await get('/api/settings')
+  $('scenario').replaceChildren(...Object.entries(cfg.scenarios).map(([v,name])=>new Option(name,v)))
+  $('seed').max=cfg.maxSeed
+  const scenario=+(sessionStorage.scenario??1),seed=+(sessionStorage.seed??cfg.seed)
+  $('scenario').value=scenario;$('seed').value=seed
+  view(tab)
+  loadResults()
+  await load(scenario,seed,sessionStorage.seed==null?cfg.minute:0)
+ }catch(e){message('load',failure(e),start)}
+}
+window.onresize=()=>{if(data){if(tab==='sim')render();else{map.invalidateSize();center()}}}
+start()
+function canvas(id,max,step=max/4){
+ const node=$(id),ratio=window.devicePixelRatio
+ const width=node.clientWidth,height=node.clientHeight
+ node.width=width*ratio;node.height=height*ratio
+ const ctx=node.getContext('2d');ctx.scale(ratio,ratio)
+ ctx.font='12px Be Vietnam Pro, sans-serif';ctx.fillStyle='#435654';ctx.strokeStyle='#a9bbb6'
+ const y=v=>height-22-(height-40)*v/max
+ if(id==='water'){
+  ctx.fillStyle='#fff2ef';ctx.fillRect(30,y(max),width-30,y(cfg.flood)-y(max))
+  ctx.fillStyle='#435654'
+ }
+ for(let n=0;n<=max;n+=step){
+  ctx.fillText(fmt(n),0,y(n)+3);ctx.beginPath();ctx.moveTo(30,y(n));ctx.lineTo(width,y(n));ctx.stroke()
+ }
+ return {ctx,y,width,height}
+}
+function plot(id,series){
+ const peak=Math.max(...series.flat())
+ const water=id==='water'
+ const step=water?5*Math.max(1,Math.ceil(peak/20)):Math.max(1,Math.ceil(peak/4))
+ const max=water?step*Math.ceil(Math.max(cfg.flood+step,peak)/step):4*step
+ const {ctx,y,width,height}=canvas(id,max,step)
+ if(water){
+  ctx.strokeStyle='#af2b24';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.beginPath()
+  ctx.moveTo(30,y(cfg.flood));ctx.lineTo(width,y(cfg.flood));ctx.stroke()
+  ctx.fillStyle='#af2b24';ctx.fillText(cfg.flood+' cm',34,y(cfg.flood)-4)
+  ctx.fillStyle='#435654'
+ }
+ const x=i=>31+(width-50)*i/Math.max(data.minute,1)
+ for(const i of new Set([0,Math.floor(data.minute/2),data.minute]))ctx.fillText(i+'′',Math.min(width-30,x(i)-7),height-4)
+ series.forEach((values,s)=>{
+  ctx.strokeStyle=water?colors[s]:'#08689a';ctx.setLineDash([[],[6,3],[2,2]][s])
+  ctx.lineWidth=water?2.5:Math.max(2,Math.min(12,(width-50)/values.length*.8))
+  ctx.beginPath()
+  values.forEach((v,i)=>{
+   if(v===null)return
+   if(id==='rain'){ctx.moveTo(x(i),y(0));ctx.lineTo(x(i),y(v))}
+   else if(i===0||values[i-1]===null)ctx.moveTo(x(i),y(v))
+   else ctx.lineTo(x(i),y(v))
+  })
+  ctx.stroke()
+ })
+}
+function fillTable(id,rows){
+ const table=el('table')
+ for(const values of rows){
+  const tr=el('tr')
+  for(const v of values)tr.append(el(table.children.length?'td':'th','',v))
+  table.append(tr)
+ }
+ $(id).replaceChildren(table)
+}
+let study
+function showStudy(){
+ if(!study||!replay)return
+ const entry=study[replay.scenario]
+ const num=v=>v.toLocaleString('vi-VN',{maximumFractionDigits:2})
+ const pct=v=>v==null?'—':num(v*100)+'%'
+ $('studyInfo').textContent='Kịch bản '+replay.scenario+' · Trung bình 10 seed, mỗi seed 80 trận mô phỏng.'
+ fillTable('b2',[['Mô hình','Báo đúng','Phát hiện','F1'],...entry.b2.map((row,i)=>['M'+i,...row.map(pct)])])
+ const names=['Nhanh nhất','Tránh ngập hiện tại','NgậpMap']
+ fillTable('rq3',[['Chọn tuyến','Gặp ngập','Cùng lượt','Bỏ qua'],...entry.rq3.map((row,i)=>[names[i],pct(row[0]),pct(row[4]),pct(row[3])])])
+ $('travel').textContent='Thời gian đi trung bình (phút): '+entry.rq3.map((r,i)=>names[i]+' '+(r[1]==null?'—':num(r[1]))).join(' · ')+'.'
+ $('studyData').hidden=false
+}
+async function loadStudy(){
+ if(study||$('study').hasAttribute('aria-busy'))return
+ $('study').setAttribute('aria-busy','true')
+ $('studyRetry').hidden=true
+ $('studyInfo').textContent='Đang tải kết quả kiểm định…'
+ try{
+  study=await get('/static/study.json')
+  showStudy()
+ }catch{
+  study=null
+  $('studyInfo').textContent='Chưa đọc được kết quả kiểm định. Kiểm tra kết nối hoặc chạy python study.py.'
+  $('studyRetry').hidden=false
+ }finally{$('study').removeAttribute('aria-busy')}
+}
+$('study').ontoggle=()=>{if($('study').open)loadStudy()}
+$('studyRetry').onclick=loadStudy
+function charts(){
+ plot('rain',[replay.rain.slice(0,data.minute+1)]);plot('water',replay.depth.map(values=>values.slice(0,data.minute+1)))
+ const rain=replay.rain[data.minute]
+ $('rainSummary').textContent='Phút '+data.minute+' · '+(rain==null?'Thiếu số đo mưa':fmt(rain)+' mm/phút')
+ $('waterSummary').textContent='Nét đứt đỏ: ngưỡng ngập '+cfg.flood+' cm. Phút '+data.minute+' · '+
+  data.zones.map(z=>z.name+' '+(z.depth==null?'thiếu số đo':fmt(z.depth)+' cm')).join(' · ')
+ $('key').replaceChildren(...data.zones.map((z,i)=>{
+  const name=el('span','',z.name);name.prepend(el('i'));name.style.setProperty('--color',colors[i]);return name
+ }))
+ const chartKey=replay.scenario+'-'+results.length+'-'+$('bars').clientWidth+'-'+$('bars').clientHeight+'-'+resultError
+ if($('bars').dataset.chart===chartKey)return
+ $('bars').dataset.chart=chartKey
+ showStudy()
+ const rows=results.filter(r=>+r.kich_ban===replay.scenario&&r.nguon==='Mưa dự kiến'&&r.thong_ke==='TB')
+ $('resultinfo').textContent=rows.length?'Kịch bản '+replay.scenario+' · Mưa dự kiến · 10 seed × 80 trận kiểm tra. Chấm theo vùng–trận, kể cả khi báo trước hơn 15 phút.':resultError||'Chưa có kết quả. Chạy python experiment.py rồi thử lại.'
+ $('reloadResults').hidden=!!rows.length
+ document.querySelector('.results').hidden=!rows.length
+ if(!rows.length)return
+ fillTable('table',[['Mô hình','Báo đúng','Phát hiện','Bỏ sót','Báo nhầm','Phút trước'],...rows.map(r=>[r.mo_hinh,...[r.precision,r.recall].map(v=>v===''?'':fmt(v*100)+'%'),...[r.bo_sot,r.bao_nham,r.phut_truoc].map(v=>v===''?'':fmt(+v))])])
+ const {ctx,y,width,height}=canvas('bars',100)
+ rows.forEach((r,i)=>{
+  const x=30+(width-30)*(i+.5)/3
+  ctx.fillStyle='#344658';ctx.fillText(r.mo_hinh,x-9,height-4)
+  for(const [j,value] of [r.precision,r.recall].entries()){
+   ctx.fillStyle=j?'#225da5':'#105842'
+   const offset=Math.min(25,(width-30)/12)
+   const mid=x+(j?offset:-offset)
+   ctx.fillRect(mid-11,y(value*100),22,y(0)-y(value*100))
+   if(value!==''){
+    ctx.textAlign='center';ctx.fillText((width<330?Math.round(value*100):fmt(value*100))+'%',mid,y(value*100)-4,2*offset-2);ctx.textAlign='start'
+   }
+  }
+ })
+}
+
+
