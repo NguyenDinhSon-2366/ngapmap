@@ -192,7 +192,7 @@ def status(water, reports):
 def choose(zones, routes_config=c.ROUTES):
     routes = []
     for name,travel,visits,path in routes_config:
-        reasons,points,blocked = [],[],False
+        reasons,points,blocked,high = [],[],False,False
         if not visits:
             reasons.append('Chưa có dữ liệu ngập trên tuyến này')
         for z,eta in visits:
@@ -209,9 +209,11 @@ def choose(zones, routes_config=c.ROUTES):
             else:
                 level = int(np.searchsorted(c.CUTS,zone['indices'][eta-1],side='right'))
                 points.append((z,c.POINTS[level]))
+                # Xét cả 15 phút vì giờ tới tính theo ô tô, chưa tính kẹt xe.
+                high |= max(zone['indices']) >= c.CUTS[-1]
                 reasons.append(f'{label} · phút +{eta} · {c.LEVELS[level].lower()}')
         score = cost(travel,points) if visits and len(points)==len(visits) else None
-        routes.append(dict(name=name,minutes=travel,score=score,reasons=reasons,path=path,blocked=blocked))
+        routes.append(dict(name=name,minutes=travel,score=score,reasons=reasons,path=path,blocked=blocked,high=bool(high)))
     eligible = [i for i,r in enumerate(routes) if r['score'] is not None]
     return dict(routes=routes,best=min(eligible,key=lambda i:routes[i]['score'],default=None))
 

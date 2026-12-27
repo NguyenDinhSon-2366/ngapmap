@@ -9,6 +9,7 @@
   - Tuyến không đi qua điểm theo dõi nào (`visits = []`) trả `score = None` và lý do `"Chưa có dữ liệu ngập trên tuyến này"`, không bao giờ được chọn làm `Đề xuất` và không so chi phí với tuyến có dữ liệu.
   - Đặt tên tuyến theo đường chính từ OSM (`Qua Trần Khát Chân`), bỏ tên `"Qua tuyến ngoài điểm đo"`.
   - Khi tuyến có dữ liệu bị loại vì ngập, tiêu đề hiển thị `"Tránh Bạch Mai"` / `"Tránh Minh Khai"` kèm `"Tuyến thay thế, chưa có dữ liệu ngập"`, không dùng từ `"an toàn"` hay `"nên đi"`. Khi mọi tuyến không đánh giá được, ghi `"Chưa đủ căn cứ để đề xuất"`.
+  - Khi tuyến có chi phí thấp nhất đi qua điểm có nguy cơ cao trong 15 phút tới, web ghi `"Cân nhắc tránh Bạch Mai"` thay cho `"Đề xuất"`. Chi phí và kết quả RQ3 không đổi.
   - Làm tròn thời gian di chuyển theo định dạng tiếng Việt (`khoảng 4 phút`, `khoảng 6 phút`). Thẻ điểm đang ngập chỉ hiện `"Đang ngập"`, không hiện kèm `"Nguy cơ vừa"`.
   - Cập nhật cảnh 3 của chế độ Demo 90 giây (`scenario = 11`, `seed = 30`, 6 mốc `[0, 42, 45, 62, 120, 179]` tính từ dữ liệu): `"Nguy cơ trên tuyến tăng"`, hiện tuyến thay thế kèm lưu ý chưa có dữ liệu ngập.
   - Sửa lỗi hỏng mã tiếng Việt trong `fetch_map.py`.

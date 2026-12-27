@@ -92,6 +92,13 @@ def test_arrival_and_flood():
     assert r['routes'][1]['score'] is None and 'Chưa có dữ liệu ngập trên tuyến này' in r['routes'][1]['reasons'][0]
 
 
+def test_high_risk_route_is_flagged():
+    routes = [('Tuyến có điểm', 4.0, [(0, 2)], [])]
+    zone = lambda late: dict(data='Bình thường',state='Chưa ghi nhận',indices=[.1]*14+[late])
+    assert choose([zone(1.)], routes)['routes'][0]['high'] is True
+    assert choose([zone(.99)], routes)['routes'][0]['high'] is False
+
+
 def test_unmonitored_route_never_best():
     ok = dict(data='Bình thường',state='Chưa ghi nhận',indices=[.1]*15)
     wet = dict(data='Bình thường',state='Đang ngập',indices=[1.2]*15,dry=None,retreat=15)

@@ -34,6 +34,14 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8000'
   await audit('weather')
   await p.selectOption('#mode','history')
   await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
+  const at=async m=>{
+   await p.evaluate(m=>{const s=document.getElementById('minute');s.value=m;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}))},m)
+   await p.waitForTimeout(200)
+   return p.textContent('#suggest')
+  }
+  assert.match(await at(30),/Đề xuất/)
+  assert.match(await at(58),/Cân nhắc tránh Bạch Mai/)
+  assert.match(await at(75),/Tránh Bạch Mai/)
   await p.selectOption('#event','14')
   await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
   assert.match(await p.textContent('#fact'),/47.6/)

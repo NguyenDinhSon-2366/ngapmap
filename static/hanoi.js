@@ -164,17 +164,18 @@ async function sources(index){
 }
 $('info').onclick=()=>sources(-1)
 $('close').onclick=()=>$('sources').close()
+const viTime=s=>s.slice(11,16)+' '+s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)
 async function weather(){
  const box=$('weather')
  box.textContent='Đang tải thời tiết…'
  try{
   const w=await get('/api/weather')
   const next=w.hours.find(h=>h[1]>0)
-  box.replaceChildren(el('h1','',fmt(w.temp)+' °C · Bách Khoa'),el('p','',(w.old?'Dữ liệu cũ · ':'')+(w.fallback?'Bản lưu · ':'')+'Cập nhật '+w.updated.replace('T',' ')),
+  box.replaceChildren(el('h1','',fmt(w.temp)+' °C · Bách Khoa'),el('p','',(w.old?'Dữ liệu cũ · ':'')+(w.fallback?'Bản lưu · ':'')+'Cập nhật '+viTime(w.updated)),
    el('p','','Độ ẩm '+w.humidity+'% · Gió '+fmt(w.wind)+' km/h'),
    el('h2','','Mưa hiện tại '+fmt(w.rain)+' mm · 15 phút '+fmt(w.quarter)+' mm'),
    el('p','','Mưa 1 / 3 / 24 giờ qua: '+w.totals.map(fmt).join(' / ')+' mm'),
-   el('p','',next?'Giờ mưa kế tiếp: '+next[0].replace('T',' '):'Chưa dự báo mưa trong 48 giờ'),
+   el('p','',next?'Giờ mưa kế tiếp: '+viTime(next[0]):'Chưa dự báo mưa trong 48 giờ'),
    el('h2','',Math.max(w.totals[0],...w.hours.map(h=>h[1]))>=50?'Có tín hiệu mưa lớn':'Chưa có tín hiệu mưa lớn'),
    el('p','','Nguy cơ tham khảo cấp khu vực. Open-Meteo là mô hình, không phải trạm đo tại phố và thường thấp hơn thực tế khi mưa rất lớn.'),
    el('h2','','Mưa 48 giờ tới'))

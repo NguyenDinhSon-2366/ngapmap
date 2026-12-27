@@ -55,15 +55,15 @@ function drawMap(){
  })
  const active=selected??data.best
  const showRoutes=!live&&(tab==='routes'||story?.index>=2)
- const key=String(showRoutes)+replay.destination+data.best+active+data.routes.map(r=>+r.blocked).join('')
+ const key=String(showRoutes)+replay.destination+data.best+active+data.routes.map(r=>r.blocked?2:+r.high).join('')
  if(lineKey===key)return
  lines.clearLayers();lineKey=key
  if(!showRoutes)return
  for(const i of data.routes.map((_,i)=>i).sort((a,b)=>Number(a===active)-Number(b===active))){
   const points=replay.paths[i].map(pos)
   L.polyline(points,{weight:10,color:'white',opacity:.95,interactive:false}).addTo(lines)
-  const blocked=data.routes[i].blocked
-  L.polyline(points,{weight:i===active?7:5,color:blocked?'#af2b24':i===data.best?'#105842':'#626d76',
+  const {blocked,high}=data.routes[i]
+  L.polyline(points,{weight:i===active?7:5,color:blocked?'#af2b24':i===data.best?(high?'#8a4b00':'#105842'):'#626d76',
     dashArray:blocked?'4 7':i===data.best?null:'10 8',interactive:false}).addTo(lines)
  }
  for(const [point,text] of [[replay.paths[0][0],'A'],[replay.paths[0].at(-1),'B']]){
@@ -187,8 +187,8 @@ function renderRoute(card,r,i){
  const best=i===data.best
  const alt=isUnmonitored(r)
  card.setAttribute('aria-pressed',i===(selected??data.best))
- card.className='route '+(best?'l0':r.blocked?'l2':'l-1')
- card.querySelector('.badge').textContent=best?'Đề xuất':r.blocked?'Loại tuyến':alt?'Tuyến thay thế, chưa có dữ liệu ngập':r.score==null?'Chưa xếp hạng':'Thay thế'
+ card.className='route '+(best?(r.high?'l1':'l0'):r.blocked?'l2':'l-1')
+ card.querySelector('.badge').textContent=best?(r.high?'Nguy cơ cao':'Đề xuất'):r.blocked?'Loại tuyến':alt?'Tuyến thay thế, chưa có dữ liệu ngập':r.score==null?'Chưa xếp hạng':'Thay thế'
  card.querySelector('.details').textContent=mins(r.minutes)+' đi · '+(alt?'Chưa có dữ liệu ngập':'Chi phí '+fmt(r.score))
  card.querySelector('p').textContent=r.reasons.join(' / ')
 }
@@ -196,16 +196,19 @@ function panel(){
  const route=tab==='routes',best=data.routes[data.best]
  const blocked=data.routes.filter(r=>r.blocked)
  const alt=data.routes.find(isUnmonitored)
+ const caution=best?.high
+ const avoid=caution?'Cân nhắc tránh '+routePlace(best):''
+ const other=alt?' Tuyến thay thế: '+alt.name+' (chưa có dữ liệu ngập).':''
  const blockedNames=blocked.map(routePlace).join(', ')
  const wet=data.zones.filter(z=>z.state==='Đang ngập')
  const high=data.zones.filter(z=>z.risk===2)
  const danger=wet.length?wet:high
  const summary=danger.length>1?danger.length+' vùng':shortNames[data.zones.indexOf(danger[0])]
- $('title').textContent=route?(best?'Đề xuất: '+best.name:blocked.length?'Tránh '+blockedNames:'Chưa đủ căn cứ để đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
- $('subtitle').textContent=route?(best?mins(best.minutes)+' đi · Chi phí thấp nhất khi khởi hành ngay':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có dữ liệu ngập).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
+ $('title').textContent=route?(caution?avoid:best?'Đề xuất: '+best.name:blocked.length?'Tránh '+blockedNames:'Chưa đủ căn cứ để đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
+ $('subtitle').textContent=route?(caution?'Nguy cơ ngập cao trong 15 phút tới.'+other:best?mins(best.minutes)+' đi · Chi phí thấp nhất khi khởi hành ngay':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có dữ liệu ngập).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
   wet.length?'Nước chưa rút · Theo dõi 15 phút tới':high.length?'Nguy cơ cao trong 15 phút tới':data.zones.some(z=>z.risk<0)?'Thiếu dữ liệu dự báo 15 phút tới':'Chưa có cảnh báo cao trong 15 phút tới'
  $('suggest').hidden=route
- $('suggest').querySelector('span').textContent=best?'Đề xuất: '+best.name+' · '+mins(best.minutes):blocked.length?'Tránh '+blockedNames+(alt?' · Xem tuyến thay thế':' · Xem tuyến'):'Chưa đủ căn cứ để đề xuất · Xem tuyến'
+ $('suggest').querySelector('span').textContent=caution?avoid+' · Nguy cơ cao':best?'Đề xuất: '+best.name+' · '+mins(best.minutes):blocked.length?'Tránh '+blockedNames+(alt?' · Xem tuyến thay thế':' · Xem tuyến'):'Chưa đủ căn cứ để đề xuất · Xem tuyến'
  if(!$('cards').childElementCount)buildCards()
  const cards=$('cards')
  if(route){
