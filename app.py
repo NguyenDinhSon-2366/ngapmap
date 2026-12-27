@@ -120,8 +120,8 @@ def milestones(frames,z):
     try:
         rain = find(0, lambda i,f: (f['rain'] or 0)>0)
         warning = find(rain+1, lambda i,f: f['zones'][z]['risk']==2)
-        switch = find(warning+1,lambda i,f: frames[i-1]['best']==0 and f['best'] not in (None,0)
-                      and not f['routes'][0]['blocked'] and f['routes'][0]['score'] is not None
+        switch = find(warning+1,lambda i,f: not f['routes'][0]['blocked'] and f['routes'][0]['score'] is not None
+                      and frames[i-1]['routes'][0]['score'] is not None
                       and f['routes'][0]['score']>frames[i-1]['routes'][0]['score'])
         flood = find(switch+1,lambda i,f: f['zones'][z]['state']=='Đang ngập' and f['routes'][0]['blocked'])
         stopped = find(flood+1,lambda i,f: f['rain']==0 and f['zones'][z]['state']=='Đang ngập')

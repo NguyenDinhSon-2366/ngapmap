@@ -16,7 +16,7 @@ def test_window_includes_15_not_onset():
 
 def test_routing_when_all_flooded():
     zones=[dict(data='Bình thường',state='Đang ngập',indices=[1.]*15,dry=None,retreat=10)]*3
-    assert study.picks(zones)==(0,1,1)
+    assert study.picks(zones)==(0,None,None)
     truth=np.zeros((3,30))
     truth[2,4]=10
     assert study.encounter(0,2,truth)

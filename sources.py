@@ -37,12 +37,35 @@ for e in events:
     e['minutes']=int((datetime.fromisoformat(e['den_luc'])-datetime.fromisoformat(e['tu_luc'])).total_seconds()/60)
     if not e['tram'] or not 1<=e['minutes']<=1440 or float(e['luong_mua_mm'])<=0:raise ValueError(e)
 
+def main_road(xy, roads):
+    hits={}
+    for x,y in xy:
+        best_d,best_n=35.0,None
+        for name,coords in roads:
+            for cx,cy in coords:
+                d=math.hypot((x-cx)*104000,(y-cy)*111000)
+                if d<best_d:
+                    best_d,best_n=d,name
+        if best_n:
+            hits[best_n]=hits.get(best_n,0)+1
+    if not hits:
+        return None
+    top=max(hits,key=hits.get)
+    return re.sub(r'^(Phố|Đường) ','',top)
+
 def routes():
+    geo_path=ROOT/'static/hanoi.geojson'
+    roads=[]
+    if geo_path.exists():
+        for f in json.loads(geo_path.read_text('utf8'))['features']:
+            p=f['properties']
+            if f['geometry']['type']=='LineString' and p.get('n') and p.get('k') in ('primary','secondary','trunk','tertiary') and not p['n'].startswith('Cầu vượt'):
+                roads.append((p['n'],f['geometry']['coordinates']))
     result=[]
     for i,d in [(17,'Thanh Nhàn'),(0,'Vĩnh Tuy')]:
         url,raw=json.loads((ROOT/'work'/f'osrm{i}.json').read_text())
         paths=[]
-        for r in raw['routes']:
+        for idx,r in enumerate(raw['routes']):
             xy=r['geometry']['coordinates']
             durations=r['legs'][0]['annotation']['duration']
             visits=[]
@@ -50,7 +73,11 @@ def routes():
                 distances=[math.hypot((x-float(p['kinh_do']))*104000,(y-float(p['vi_do']))*111000) for x,y in xy]
                 if min(distances)<=50:
                     visits.append((z,max(1,round(sum(durations[:distances.index(min(distances))])/60))))
-            name='Qua '+(['Minh Khai','Mạc Thị Bưởi','Bạch Mai','Bà Triệu','Hàng Chuối','Đại Cồ Việt'][visits[0][0]] if visits else 'tuyến ngoài điểm đo')
+            if visits:
+                name='Qua '+['Minh Khai','Mạc Thị Bưởi','Bạch Mai','Bà Triệu','Hàng Chuối','Đại Cồ Việt'][visits[0][0]]
+            else:
+                road=main_road(xy,roads)
+                name=('Qua '+road) if road else f'Tuyến {idx+1}'
             paths.append([name,round(r['duration']/60,2),visits,xy])
         if not any(p[2] for p in paths):raise ValueError(d)
         result.append(dict(name=d,url=url,paths=paths))

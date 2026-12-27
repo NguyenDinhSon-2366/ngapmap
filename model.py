@@ -193,6 +193,8 @@ def choose(zones, routes_config=c.ROUTES):
     routes = []
     for name,travel,visits,path in routes_config:
         reasons,points,blocked = [],[],False
+        if not visits:
+            reasons.append('Chưa có dữ liệu ngập trên tuyến này')
         for z,eta in visits:
             zone = zones[z]
             label = c.ZONES[z][0]
@@ -208,7 +210,7 @@ def choose(zones, routes_config=c.ROUTES):
                 level = int(np.searchsorted(c.CUTS,zone['indices'][eta-1],side='right'))
                 points.append((z,c.POINTS[level]))
                 reasons.append(f'{label} · phút +{eta} · {c.LEVELS[level].lower()}')
-        score = cost(travel,points) if len(points)==len(visits) else None
+        score = cost(travel,points) if visits and len(points)==len(visits) else None
         routes.append(dict(name=name,minutes=travel,score=score,reasons=reasons,path=path,blocked=blocked))
     eligible = [i for i,r in enumerate(routes) if r['score'] is not None]
     return dict(routes=routes,best=min(eligible,key=lambda i:routes[i]['score'],default=None))

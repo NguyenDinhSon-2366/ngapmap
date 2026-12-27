@@ -88,7 +88,22 @@ def test_arrival_and_flood():
     assert choose([other,other,wet])['routes'][0]['blocked']
     wet['dry']=14
     r=choose([other,other,wet])
-    assert r['best']==1 and 'kiểm tra lại' in r['routes'][0]['reasons'][0]
+    assert r['best'] is None and 'kiểm tra lại' in r['routes'][0]['reasons'][0]
+    assert r['routes'][1]['score'] is None and 'Chưa có dữ liệu ngập trên tuyến này' in r['routes'][1]['reasons'][0]
+
+
+def test_unmonitored_route_never_best():
+    ok = dict(data='Bình thường',state='Chưa ghi nhận',indices=[.1]*15)
+    wet = dict(data='Bình thường',state='Đang ngập',indices=[1.2]*15,dry=None,retreat=15)
+    miss = dict(data='Không có dữ liệu')
+    routes = [('Tuyến có điểm', 8.0, [(0, 2)], []), ('Tuyến không điểm', 3.0, [], [])]
+    r_ok = choose([ok], routes)
+    assert r_ok['best'] == 0 and r_ok['routes'][1]['score'] is None
+    assert r_ok['routes'][1]['reasons'] == ['Chưa có dữ liệu ngập trên tuyến này']
+    r_wet = choose([wet], routes)
+    assert r_wet['best'] is None and r_wet['routes'][0]['blocked'] and r_wet['routes'][1]['score'] is None
+    assert choose([miss], routes)['best'] is None
+    assert choose([ok], [('Không điểm A', 2.0, [], []), ('Không điểm B', 4.0, [], [])])['best'] is None
 
 
 def test_reports(tmp_path,monkeypatch):
@@ -149,8 +164,8 @@ def test_replay(tmp_path,monkeypatch):
     z=replay['focus']
     assert frames[a]['rain']>0 and all(p['state']!='Đang ngập' for p in frames[a]['zones'])
     assert frames[b]['zones'][z]['risk']==2 and frames[b]['zones'][z]['state']!='Đang ngập'
-    assert frames[d-1]['best']==0 and frames[d]['best'] not in (None,0)
-    assert frames[d]['routes'][0]['score']>frames[d-1]['routes'][0]['score']
+    assert frames[d]['routes'][0]['score']>frames[d-1]['routes'][0]['score'] and not frames[d]['routes'][0]['blocked']
+    assert frames[d]['routes'][1]['score'] is None
     assert frames[e]['routes'][0]['blocked'] and frames[e]['zones'][z]['state']=='Đang ngập'
     assert frames[f]['rain']==0 and frames[f]['zones'][z]['state']=='Đang ngập'
     assert frames[g]['zones'][z]['state']=='Đã rút'

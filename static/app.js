@@ -179,29 +179,35 @@ function renderZone(card,z,i){
   b.classList.toggle('pending',report?.payload.zone===i&&report.payload.flooded===!k)
  })
 }
+const isUnmonitored=r=>r&&r.score==null&&!r.blocked&&r.reasons.includes('Chưa có dữ liệu ngập trên tuyến này')
+const routePlace=r=>r.name.replace(/^Qua /,'')
 function renderRoute(card,r,i){
  const best=i===data.best
+ const alt=isUnmonitored(r)
  card.setAttribute('aria-pressed',i===(selected??data.best))
  card.className='route '+(best?'l0':r.blocked?'l2':'l-1')
- card.querySelector('.badge').textContent=best?'Đề xuất':r.blocked?'Loại tuyến':r.score==null?'Chưa xếp hạng':'Thay thế'
- card.querySelector('.details').textContent=r.minutes+' phút đi · Chi phí '+fmt(r.score)
+ card.querySelector('.badge').textContent=best?'Đề xuất':r.blocked?'Loại tuyến':alt?'Tuyến thay thế, chưa có dữ liệu ngập':r.score==null?'Chưa xếp hạng':'Thay thế'
+ card.querySelector('.details').textContent=r.minutes+' phút đi · '+(alt?'Chưa có dữ liệu ngập':'Chi phí '+fmt(r.score))
  card.querySelector('p').textContent=r.reasons.join(' / ')
 }
 function panel(){
  const route=tab==='routes',best=data.routes[data.best]
+ const blocked=data.routes.filter(r=>r.blocked)
+ const alt=data.routes.find(isUnmonitored)
+ const blockedNames=blocked.map(routePlace).join(', ')
  const wet=data.zones.filter(z=>z.state==='Đang ngập')
  const high=data.zones.filter(z=>z.risk===2)
  const danger=wet.length?wet:high
  const summary=danger.length>1?danger.length+' vùng':shortNames[data.zones.indexOf(danger[0])]
- $('title').textContent=route?(best?'Nên đi qua '+best.name.slice(4):'Không có đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
- $('subtitle').textContent=route?(best?best.minutes+' phút đi · Chi phí thấp nhất khi khởi hành ngay':'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
+ $('title').textContent=route?(best?'Đề xuất: '+best.name:blocked.length?'Tránh '+blockedNames:'Chưa đủ căn cứ để đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
+ $('subtitle').textContent=route?(best?best.minutes+' phút đi · Chi phí thấp nhất khi khởi hành ngay':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có dữ liệu ngập).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
   wet.length?'Nước chưa rút · Theo dõi 15 phút tới':high.length?'Nguy cơ cao trong 15 phút tới':data.zones.some(z=>z.risk<0)?'Thiếu dữ liệu dự báo 15 phút tới':'Chưa có cảnh báo cao trong 15 phút tới'
  $('suggest').hidden=route
- $('suggest').querySelector('span').textContent=best?'Đi qua '+best.name.slice(4)+' · '+best.minutes+' phút':'Không có đề xuất · Xem tuyến'
+ $('suggest').querySelector('span').textContent=best?'Đề xuất: '+best.name+' · '+best.minutes+' phút':blocked.length?'Tránh '+blockedNames+(alt?' · Xem tuyến thay thế':' · Xem tuyến'):'Chưa đủ căn cứ để đề xuất · Xem tuyến'
  if(!$('cards').childElementCount)buildCards()
  const cards=$('cards')
  if(route){
-  const rank=i=>i===data.best?0:data.routes[i].blocked?3:data.routes[i].score==null?2:1
+  const rank=i=>i===data.best?0:data.routes[i].blocked?3:isUnmonitored(data.routes[i])?1:data.routes[i].score==null?2:1
   const order=data.routes.map((_,i)=>i).sort((a,b)=>rank(a)-rank(b))
   const focus=document.activeElement
   order.forEach((i,pos)=>{
@@ -329,13 +335,14 @@ function step(index){
  const times=replay.story,z=replay.focus
  clock=times[index];center();render()
  const area=data.zones[z],name=area.name
- const chapters=['Mưa bắt đầu','Cảnh báo sớm','Đổi tuyến','Đường đã ngập','Mưa tạm tạnh, nước còn','Nước đã rút']
+ const chapters=['Mưa bắt đầu','Cảnh báo sớm','Nguy cơ trên tuyến tăng','Đường đã ngập','Mưa tạm tạnh, nước còn','Nước đã rút']
  $('chapter').textContent=(index+1)+'/6 · '+chapters[index]+' · Phút '+clock
+ const alt=data.routes.find(isUnmonitored)
  const texts=[
   'Mưa mô phỏng đạt '+fmt(data.rain)+' mm/phút. Chưa ghi nhận vùng nào ngập.',
   name+' có nguy cơ ngập cao trong 15 phút tới. Mực nước hiện tại '+fmt(area.depth)+' cm.',
-  'Nguy cơ trên '+name+' tăng khi xe tới. Chuyển sang '+data.routes[data.best]?.name.slice(4)+' vì chi phí thấp hơn.',
-  name+' ngập '+fmt(area.depth)+' cm. Loại tuyến đi qua đây.',
+  'Nguy cơ trên '+name+' tăng khi xe tới, hiện tuyến thay thế '+(alt?alt.name+' (chưa có dữ liệu ngập).':'khác.'),
+  name+' ngập '+fmt(area.depth)+' cm. Loại tuyến qua '+shortNames[z]+(alt?'. Tuyến thay thế '+alt.name+' chưa có dữ liệu ngập.':'.'),
   name+' còn ngập '+fmt(area.depth)+' cm. Cảnh báo vẫn được giữ.',
   'Nước đã rút tại '+name+'. Hệ thống đã báo trước '+(times[3]-times[1])+' phút.'
  ]

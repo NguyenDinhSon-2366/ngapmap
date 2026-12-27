@@ -43,7 +43,7 @@ def departures(rain, water, fixed, scores):
 
 def picks(zones):
     clear = [i for i,(_,_,visits,_) in enumerate(c.ROUTES)
-             if all(zones[z]['state']!='Đang ngập' for z,_ in visits)]
+             if visits and all(zones[z]['state']!='Đang ngập' for z,_ in visits)]
     return FASTEST, min(clear,key=lambda i:c.ROUTES[i][1],default=None), m.choose(zones)['best']
 
 
