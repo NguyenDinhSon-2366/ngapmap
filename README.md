@@ -1,8 +1,10 @@
-# NgậpMap — dự báo nguy cơ ngập cục bộ và hỗ trợ chọn tuyến xe máy
+# NgậpMap — tra cứu mưa, lịch sử ngập và tuyến ô tô ở Hà Nội
 
-Bản công khai trên Render (gói Free, tự nghỉ khi không truy cập nên lần mở đầu có thể trễ ~50 giây): https://ngapmap.onrender.com
+Phiên mới mở **Bản đồ** ở chế độ **Hiện tại**. Bạn có thể xem mưa Open-Meteo và tra cứu lịch sử báo chí. Màn hình này không hiện độ sâu (cm), thanh phút hay lời khuyên mô phỏng. NgậpMap chưa có cảm biến đo ngập. Mưa mô hình và việc thiếu ghi nhận lịch sử đều không cho biết đường đang ngập hay khô.
 
-Demo sinh viên cho khu vực **Bách Khoa – Hai Bà Trưng, Hà Nội** (6 điểm theo dõi, bản đồ OpenStreetMap cả Hà Nội, có nền lưu sẵn khi mất mạng, thời tiết Open-Meteo và phát lại 5 trận mưa lịch sử). Hệ thống **không có cảm biến đo ngập thật**; diễn biến mưa từng phút, độ sâu (cm) và tham số 6 bể chứa đều là **mô phỏng**. Không dùng để quyết định đi lại ngoài thực tế.
+Trên điện thoại (360–430 px), thanh dưới có ba tab **Bản đồ | Tìm tuyến | Học thuật**. Chọn **Bản đồ** hoặc **Tìm tuyến** sau khi xem **Học thuật** sẽ trở về **Hiện tại**. Thanh trên gồm **NgậpMap | ⓘ | Demo 90s**. Nút **ⓘ** (44×44 px) mở **Dữ liệu và nguồn**.
+
+[Địa chỉ Render](https://ngapmap.onrender.com) chưa được kiểm chứng sau nâng cấp. Xem [báo cáo bàn giao](docs/BAN-GIAO.md) và [ghi chú Mobile-First](docs/NGAPMAP-MOBILE.md).
 
 ## Chạy trên Windows PowerShell
 
@@ -23,7 +25,7 @@ Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). N�
 
 ## Bản đồ, điểm theo dõi và nguồn dữ liệu
 
-- **Bản đồ cả Hà Nội**: Khi có mạng, trình duyệt tải ô bản đồ từ `tile.openstreetmap.org` cho đúng phần đang xem. Ô nào không tải được thì nền lưu sẵn của khu Bách Khoa, Hai Bà Trưng hiện ra thay thế. Ngoài khu này chưa có điểm theo dõi. Có thể tra cứu lịch sử theo tên đường mà không định vị trên bản đồ.
+- **Bản đồ cả Hà Nội** dùng ô OpenStreetMap. Khi khung nhìn giao vùng Bách Khoa, trình duyệt chỉ tải nền dự phòng `static/hanoi.geojson` nếu ô bản đồ lỗi (`tileerror`) hoặc mất mạng. Khi các ô tải thành công, số yêu cầu GeoJSON là 0.
 - **Nền lưu sẵn**: Tạo một lần từ Overpass API bằng `fetch_map.py` (đọc `work/osm.json` nếu có) và lưu rút gọn vào `static/hanoi.geojson`. Web tự vẽ trên `<canvas>`, không gọi Overpass khi chạy. Có tìm tên đường không phân biệt dấu và định vị GPS. Luôn hiển thị `© OpenStreetMap contributors`.
 - **6 điểm theo dõi** (`data/diem_ban_do.csv`, chỉ số `zone` từ `0` đến `5`, tọa độ gần đúng):
   1. `0` — Minh Khai (chân cầu Vĩnh Tuy)
@@ -32,51 +34,53 @@ Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). N�
   4. `3` — Ngã năm Bà Triệu - Nguyễn Du
   5. `4` — Hàng Chuối
   6. `5` — Đại Cồ Việt - Giải Phóng (**Nguồn chưa chắc chắn**, không gọi là điểm hay ngập)
-- **Tuyến đường OSRM**: Hai điểm đến từ cổng Bách Khoa là **Thanh Nhàn** (`Qua Bạch Mai` qua điểm 2; `Qua Trần Khát Chân` không đi qua điểm theo dõi) và **Vĩnh Tuy** (`Qua Trần Khát Chân` không đi qua điểm theo dõi; `Qua Minh Khai` qua điểm 0). Thời gian đi tính theo ô tô từ OSRM, chưa tính kẹt xe. File gốc `data/osrm17.json` và `data/osrm0.json` lưu trong `data/`; chạy `.\.venv\Scripts\python.exe sources.py` để tạo lại `data/routes.json`.
+- **Tuyến mẫu trong Học thuật** đi từ cổng Bách Khoa đến **Thanh Nhàn** (qua Bạch Mai, điểm 2, hoặc qua Trần Khát Chân) và **Vĩnh Tuy** (qua Minh Khai, điểm 0, hoặc qua Trần Khát Chân). Các tuyến qua Trần Khát Chân chưa có điểm theo dõi. Thời gian ô tô từ OSRM chưa tính kẹt xe. Chạy `.\.venv\Scripts\python.exe sources.py` để tạo lại `data/routes.json` từ `data/osrm17.json` và `data/osrm0.json`.
 - **9 điểm lịch sử** (`data/diem_lich_su.csv`): 3 nơi báo chí từng ghi nhận ngập (ô vuông đặc) và 6 nơi từng được cảnh báo (ô vuông rỗng). Vị trí gần đúng theo tên phố, chỉ có ngày và nguồn. Không có độ sâu mô phỏng, không tham gia tính nguy cơ, chi phí tuyến hay thí nghiệm. Hiện khi bản đồ đủ gần (mức phóng từ 14), được ẩn khi chạy demo.
-- **Nguyên tắc tuyến thiếu điểm theo dõi**: Tuyến không đi qua điểm theo dõi nào có `score = None` với lý do `"Chưa có điểm theo dõi trên tuyến này"`, **không bao giờ** là `Đề xuất` và không so chi phí với tuyến có dữ liệu. Khi tuyến có dữ liệu bị loại vì ngập, giao diện cảnh báo `"Tránh <tên điểm>"` và hiển thị tuyến còn lại như `"Tuyến thay thế, chưa có điểm theo dõi"`. Khi mọi tuyến đều không đánh giá được, hiển thị `"Chưa đủ căn cứ để đề xuất"`.
+- **Trong mô phỏng**, tuyến thiếu điểm theo dõi có `score = None`, không được so chi phí hay đề xuất. Khi tuyến có dữ liệu bị loại vì ngập, giao diện ghi `Tránh <tên điểm>` và nêu rõ tuyến thay thế chưa có điểm theo dõi. Nếu không đánh giá được tuyến nào, giao diện ghi **Chưa đủ căn cứ để đề xuất**.
 
 ## Tìm tuyến toàn Hà Nội
 
-Trong **Chọn tuyến**, mặc định là **Tuyến mẫu có dự báo**. Chuyển sang **Toàn Hà Nội** để tra cứu đường đi bằng ô tô.
+Tab **Tìm tuyến** mở thẳng **Toàn Hà Nội**. Để xem tuyến mẫu Bách Khoa, vào **Học thuật**.
 
 1. Nhập tên đường tại **Điểm đi** và **Điểm đến**. Có thể gõ không dấu, dùng phím mũi tên xuống để tới gợi ý, Tab để di chuyển và Enter để chọn. Với đường trùng tên, chọn một nơi theo tọa độ và kiểm tra dấu A hoặc B trên bản đồ.
 2. Có thể lấy vị trí hiện tại làm điểm đi. Để chọn chính xác hơn, bấm nút bản đồ bên cạnh từng ô rồi bấm vào bản đồ, hoặc dùng các phím mũi tên để di chuyển và Enter để chọn tâm. Esc hủy chọn.
-3. Bấm **Tìm tuyến**. Các tuyến giữ thứ tự của OSRM. Bấm tiêu đề một tuyến để xem đường màu xanh, các tuyến khác có nét đứt xám. Thời gian tính cho ô tô, chưa tính kẹt xe. Bấm tên đường từng ngập để xem ngày và nguồn. Bản tin có thể nói về đoạn khác hoặc đường cùng tên ở nơi khác.
+3. Bấm **Tìm tuyến ô tô** ở cuối bảng, không cần cuộn. Các tuyến hiện ngay theo thứ tự OSRM, chưa tính kẹt xe. Bấm tiêu đề để chọn tuyến (nét xanh liền). Các tuyến khác có nét đứt xám. Bấm tên đường từng ngập để xem ngày và nguồn.
 
-Gợi ý lấy từ danh mục OpenStreetMap trong `static/duong.json`. Khi tìm tuyến, trình duyệt gửi tọa độ hai điểm tới OSRM và tọa độ điểm đến tới Open-Meteo. NgậpMap không lưu vị trí. Hai dịch vụ cần mạng. Nếu thời tiết lỗi, có thể thử lại riêng mà vẫn giữ kết quả tuyến.
+Lịch sử tải riêng, có thể đến sau tuyến. **Thử lại lịch sử** và **Thử lại thời tiết** không gọi lại OSRM. Bản tin có thể nói về đoạn đường khác. NgậpMap không tính độ sâu, nguy cơ hay chi phí ngập cho tuyến toàn thành phố.
 
-Mưa tại điểm đến là dự báo mô hình của Open-Meteo. Chế độ toàn thành phố không tính độ sâu, nguy cơ hay chi phí ngập. Không có dữ liệu không có nghĩa là đường không ngập.
+**Quyền riêng tư.** Khi tìm tuyến, trình duyệt gửi tọa độ A/B tới OSRM và tọa độ điểm đến tới Open-Meteo. Cả hai dịch vụ cần mạng. Nếu bạn chọn lưu, tối đa 2 tuyến quen được giữ trong `localStorage` của trình duyệt này.
 
 ## Tra cứu lịch sử ngập Hà Nội 2025-2026
 
-Mở **Dữ liệu và nguồn → Lịch sử ngập Hà Nội 2025-2026**. Nhập tên đường có dấu hoặc không dấu, chọn năm và mở **Trận mưa** để xem mưa lớn nhất, trạm và số điểm ngập theo nguồn. Tên đường lọc danh sách điểm, năm lọc cả bảng mưa. Các dự án thiếu ngày vận hành chỉ hiện khi chọn cả hai năm.
+Mở **ⓘ → Lịch sử ngập Hà Nội 2025-2026**. Nhập tên đường có dấu hoặc không dấu, chọn năm và mở **Trận mưa** để xem mưa lớn nhất, trạm và số điểm ngập theo nguồn. Tên đường lọc danh sách điểm, năm lọc cả bảng mưa. Các dự án thiếu ngày vận hành chỉ hiện khi chọn cả hai năm.
 
 - Có 266 ghi nhận ngập và 11 **Cảnh báo trước**. Mỗi thẻ kèm ngày, giờ, độ tin cậy và liên kết nguồn. Ô trống ghi **Nguồn không nêu**. Xem độ sâu trong chế độ Phát lại hoặc Mô phỏng.
-- Ô tìm đường trên bản đồ cho biết số ngày có ghi nhận ngập và ngày gần nhất. Nhiều tin cùng ngày trên cùng đường tính một lần. Cảnh báo không được tính.
-- Bấm nút hình sóng cạnh **Tìm** để bật hoặc tắt **Điểm từng ngập**. Lớp này mặc định tắt. Chọn dấu tròn tím để xem ghi nhận. Vị trí gần đúng theo tên đường, mỗi đường một dấu. Đặt được 86 trong 99 đường. Đường trùng tên ở nhiều nơi mà tin không nêu rõ, hoặc không có tên trên OpenStreetMap, chỉ có trong danh sách. Ô tìm đường dùng 3.140 tên đường toàn Hà Nội trong `static/duong.json` (tạo lại bằng `python fetch_map.py duong`).
+- Mỗi đường chỉ tính một lần cho mỗi ngày có ghi nhận ngập. Loại **Cảnh báo trước** khỏi số ngày và không cộng kho Hà Nội 2025–2026 với kho Hai Bà Trưng.
+- Bản đồ và tìm tuyến dùng chung 3.140 tên đường trong `static/duong.json` (tạo lại bằng `python fetch_map.py duong`). Chọn đúng nơi khi trùng tên. Thẻ phố có **Đến đây** và **Xem nguồn**.
+- Bật **Lịch sử** để xem các dấu tím mà vẫn giữ khung bản đồ. Bấm **Xem toàn Hà Nội** nếu muốn mở rộng. Có 86/99 đường được đánh dấu gần đúng theo tên. Những nơi chưa xác định được vẫn có trong danh sách.
 - Không có dữ liệu không có nghĩa là đường không ngập. Cách thống kê có thể khác giữa hai năm. Không suy ra xu hướng từ số điểm trong bản tin. Dữ liệu chỉ phục vụ tra cứu, không dùng để huấn luyện, dự báo hoặc chọn tuyến.
 
-## Ba chế độ hiển thị
+## Hiện tại và Học thuật
 
-Trong **Hiện tại**, tìm tên đường, bấm **Vị trí của tôi** hoặc kéo bản đồ rồi thả để xem thời tiết tại khu vực vừa chọn. Bấm **Cập nhật lại** để tải lại đúng khu vực, hoặc **Xem toàn vùng** để trở về Bách Khoa. Có thể xem thời tiết ngoài vùng có 6 điểm theo dõi ngập.
+Trong **Hiện tại**, tìm phố hoặc bấm **Vị trí của tôi** để xem mưa. Kéo bản đồ không tự gọi Open-Meteo. Khi tâm bản đồ cách vị trí đang xem mưa từ 500 m, bấm **Xem mưa vùng này** để tra cứu. **Cập nhật lại** tải lại khu vực đã chọn. **Về Bách Khoa** đưa bản đồ về vùng mặc định.
 
-Trình duyệt gọi Open-Meteo trực tiếp cho đường đã tìm, vị trí GPS hoặc tâm bản đồ sau khi kéo. Tọa độ GPS và tâm bản đồ được làm tròn đến 3 chữ số thập phân. Khi có lỗi, web báo tên khu vực chưa tải được. Chỉ Bách Khoa có bản lưu trên máy chủ.
+Trình duyệt gọi Open-Meteo trực tiếp cho phố, vị trí GPS hoặc tâm bản đồ được chọn. Tọa độ GPS và tâm bản đồ được làm tròn đến 3 chữ số thập phân. Riêng Bách Khoa (`21.005, 105.845`, `Asia/Bangkok`) có bản lưu trên máy chủ tại `weather-cache.json` trong 10 phút. Khi mất mạng, bản lưu quá 2 giờ có nhãn **Dữ liệu cũ**.
 
-Hai chế độ dữ liệu thực tế và phát lại được tách bạch rõ bằng nhãn trên thanh chọn chế độ, **không trộn số liệu trên cùng một thẻ**:
+Mưa **15 phút và 1 giờ vừa qua** có nhãn cường độ tham khảo từ dữ liệu Open-Meteo. **Dự báo 48 giờ tới** ghi riêng theo giờ và ngày. Không quy lượng mưa thành độ sâu ngập.
 
-1. **Hiện tại (dữ liệu thời tiết thật)**: Máy chủ gọi Open-Meteo Forecast API cho tọa độ `21.005, 105.845` (`Asia/Bangkok`), lưu đệm 10 phút tại `weather-cache.json`, timeout 5 giây. Khi lỗi mạng sẽ dùng bản đã lưu và ghi giờ cập nhật; quá 2 giờ gắn nhãn `Dữ liệu cũ`. Hiển thị thời tiết hiện tại, mưa 1/3/24 giờ qua, dự báo 48 giờ tới và mức tham khảo cấp khu vực. **Không hiển thị độ sâu cm**; khi không có mưa lớn ghi `"Chưa có tín hiệu mưa lớn"` (không ghi `"an toàn"`).
-2. **Phát lại trận mưa (5 trận trong `data/tran_mua_phat_lai.csv`)**: Tổng mưa và khoảng giờ lấy theo bản tin; phân bố mưa từng phút và độ sâu là mô phỏng, hiển thị kèm `"Thực tế ghi nhận"` để đối chiếu:
+Trong **Học thuật**, chọn một trong hai chế độ sau.
+
+1. **Phát lại trận mưa** dùng tổng mưa và khoảng giờ theo bản tin trong `data/tran_mua_phat_lai.csv`. Mưa từng phút và độ sâu là mô phỏng. Mục **Thực tế ghi nhận** dùng để đối chiếu.
    - `11` — 29/5/2022 (`104 mm`, 13:50–15:50, 120 phút, trạm 65 Vân Hồ III) — mặc định.
    - `12` — 13/6/2022 (`96,3 mm`, 19:55–21:51, 116 phút, trạm 65 Vân Hồ).
    - `13` — 25/7/2026 (`115,4 mm`, 04:30–06:30, 120 phút, phường Hai Bà Trưng).
    - `14` — 10/7/2026 (`47,6 mm`, 16:45–18:00, 75 phút, Hai Bà Trưng).
    - `15` — 30/9/2025 (`420 mm`, 11:30–17:30, 360 phút, phường Hai Bà Trưng) — có ghi chú cảnh báo trực tiếp: tổng mưa giữa các nguồn không thống nhất, mô hình chưa được kiểm chứng với mưa cực lớn, không dùng độ sâu mô phỏng (tới ~129 cm) làm độ sâu thực tế.
-3. **Mô phỏng (6 kịch bản giả định `1–6`)**: So sánh mô hình M0, M1, M2 và kiểm định bổ sung B2/RQ3.
+2. **Mô phỏng** gồm 6 kịch bản giả định (`1–6`), so sánh M0, M1, M2 và kiểm định B2/RQ3.
 
 ## Trình diễn trước hội đồng (90 giây)
 
-Nhấn **Xem demo** trên thanh đầu trang. Chế độ tự phát 6 cảnh, mỗi cảnh 15 giây thực (tổng ~90 giây), hỗ trợ Tạm dừng, Bước sau, Thoát và phím `Escape` để khôi phục trạng thái trước đó.
+Nhấn **Demo 90s** hoặc mở [/?demo=1](http://127.0.0.1:8000/?demo=1) để vào thẳng demo bất kể phiên cũ. Sáu cảnh mô phỏng tự phát, mỗi cảnh 15 giây. Có thể tạm dừng, sang bước sau hoặc thoát bằng **Thoát** hay `Escape`, kể cả khi trước đó chưa tải bản phát lại.
 
 Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), theo dõi điểm **Bạch Mai - Thanh Nhàn** (`zone = 2`, điểm đến Thanh Nhàn). Các mốc được tính tự động từ dữ liệu dự báo và xếp hạng tuyến:
 
@@ -114,10 +118,12 @@ Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), the
 
 ## API cục bộ
 
-- `GET /api/settings`: cấu hình giao diện, 6 kịch bản, 5 trận lịch sử, 6 điểm theo dõi, 2 điểm đến.
+- `GET /api/settings` giữ cấu hình giao diện, 6 kịch bản, 5 trận lịch sử, 6 điểm theo dõi, 2 điểm đến và bổ sung `reportsEnabled: boolean`.
+- `GET /api/health` chỉ đọc. HTTP 200 cho `ok` hoặc `degraded` (nguồn phụ lỗi), HTTP 503 cho `error` (dữ liệu lõi lỗi). Xem [cấu trúc phản hồi và cấu hình Render](docs/BAN-GIAO.md#cập-nhật-sau-nâng-cấp-mobile-first).
 - `GET /api/replay?scenario=&seed=&destination=&session=`: trả cả trận theo phút (`scenario`: `1–6` hoặc `11–15`, `seed`: `0–99999`, `destination`: `0–1`, `session`: 32 ký tự hex thường).
 - `GET /api/state` và `GET /api/routes`: cùng tham số và thêm `minute`.
-- `POST /api/reports`: gửi phản ánh cộng đồng JSON gồm `scenario`, `seed`, `minute`, `zone` (`0–5`), `flooded` (`bool`), `session`, `device` (32 hex thường). Lưu trong SQLite bảng `session_reports`, tách biệt giữa các phiên, hết hạn sau 15 phút.
+- `POST /api/reports` mặc định tắt (`NGAPMAP_ENABLE_REPORTS=0`), trả HTTP 403 và không ghi SQLite. Khi đó `/api/replay`, `/api/state` và `/api/routes` cũng bỏ qua SQLite.
+- Chỉ để thử cục bộ, đặt `$env:NGAPMAP_ENABLE_REPORTS="1"` trước khi khởi động máy chủ. JSON gồm `scenario`, `seed`, `minute`, `zone` (0–5), `flooded` (boolean), `session` và `device` (mỗi mã 32 ký tự hex thường). Phiếu có hiệu lực 15 phút mô phỏng trong từng phiên. Khi ghi, máy chủ dọn phiếu có dấu thời gian quá 24 giờ và giữ tối đa 5.000 dòng.
 - `GET /api/weather`: trả thời tiết hiện tại và dự báo 48 giờ tại Bách Khoa từ Open-Meteo (có cache 10 phút).
 - `GET /api/sources`: trả lịch sử 44 ghi nhận ngập, số đo mưa, ngưỡng công bố và bảng đối chiếu Open-Meteo.
 - `GET /api/history` trả 5 bảng trong `data/hanoi_2025_2026/` khi mở lịch sử. `GET /api/history?summary=true` trả số ngày và ngày gần nhất theo đường khi tìm đường, tra cứu tuyến hoặc bật lớp.
@@ -125,31 +131,28 @@ Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), the
 
 ## Kiểm định trình duyệt (cho người phát triển)
 
-Cần Node.js, npm và Google Chrome. Chạy từ `NgapMap/` khi máy chủ đang chạy (đặt `$env:NGAP_URL='http://127.0.0.1:8041'` nếu chạy ở cổng 8041):
+Kết quả sau nâng cấp là **69 passed, 1 warning** với pytest và **13/13 bộ kiểm thử trình duyệt đạt**. Xem [phạm vi kiểm chứng](docs/BAN-GIAO.md#cập-nhật-sau-nâng-cấp-mobile-first).
+
+Dùng Node.js, npm và Google Chrome. Từ `NgapMap/`, trỏ `NGAP_URL` tới máy chủ đang chạy với phản ánh tắt. Chạy `clock.cjs` sau các bài khác để tránh ảnh hưởng phép đo thời gian. `route.cjs` giả lập OSRM và Open-Meteo.
 
 ~~~powershell
 npm ci --prefix work
-node work/check.cjs
-node work/compact.cjs
-node work/study.cjs
-node work/story.cjs
-node work/audit.cjs docs/screenshots
-node work/layout.cjs
-node work/contrast.cjs
-node work/session.cjs
-node work/keyboard.cjs
+$env:NGAP_URL='http://127.0.0.1:8000'
+node work/mobile_upgrade.cjs
 node work/hanoi.cjs
+node work/route.cjs
 node work/history.cjs
 node work/tiles.cjs
-node work/browser.cjs
 node work/offline.cjs
-node work/route.cjs
-node work/endurance.cjs
-node work/verify.cjs
+node work/study.cjs
+node work/layout.cjs
+node work/story.cjs
+node work/contrast.cjs
+node work/keyboard.cjs
 node work/clock.cjs
 ~~~
 
-`route.cjs` giả lập OSRM và Open-Meteo. Chạy riêng `verify.cjs` rồi `clock.cjs` khi các bài khác đã kết thúc để tránh ảnh hưởng phép đo thời gian.
+Riêng `node work/session.cjs` cần máy chủ cục bộ khởi động với `NGAPMAP_ENABLE_REPORTS=1`. Sau khi thử, đặt lại cờ về `0` và khởi động lại máy chủ.
 
 ## Ghi nguồn
 

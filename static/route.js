@@ -1,13 +1,69 @@
 const planner=(()=>{
- const mode=$('routeMode'),form=$('cityForm'),submit=$('findRoute')
- const status=$('routeStatus'),weatherBox=$('routeWeather'),results=$('cityResults')
+ const mode=$('routeMode'),form=$('cityForm'),submit=$('findRoute'),saveBtn=$('saveRouteBtn')
+ const status=$('routeStatus'),weatherBox=$('routeWeather'),histStatus=$('routeHistoryStatus'),results=$('cityResults'),savedBox=$('savedRoutes')
+ const SAVED_KEY='ngapmap_saved_routes_v1'
  const points=['origin','destinationRoad'].map((id,i)=>({
-  input:$(id),list:$(id+'List'),pick:$(i?'pickB':'pickA'),letter:i?'B':'A'
+  input:$(id),list:$(id+'List'),pick:$(i?'pickB':'pickA'),letter:i?'B':'A',point:null
  }))
  const layer=L.featureGroup(),area=L.latLngBounds(city)
  const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&area.contains(pos(p))
  const coordinates=p=>pos(p).map(v=>v.toFixed(5)).join(', ')
- let roads,entries,picking,request,gps=0,paths=[]
+ let roads,entries,picking,request,gps=0,paths=[],lastRoutes=null
+ function readSaved(){
+  try{
+   const raw=readStorage('localStorage',SAVED_KEY)
+   if(!raw)return []
+   const arr=JSON.parse(raw)
+   if(!Array.isArray(arr))return []
+   return arr.filter(x=>x&&x.a&&x.b&&valid(x.a.point)&&valid(x.b.point)).slice(0,2)
+  }catch{return []}
+ }
+ function writeSaved(items){
+  return writeStorage('localStorage',SAVED_KEY,JSON.stringify(items.slice(0,2)))
+ }
+ function renderSaved(){
+  const items=readSaved()
+  savedBox.replaceChildren()
+  savedBox.hidden=!items.length
+  if(!items.length)return
+  savedBox.append(el('span','saved-label','Tuyến quen (trên máy):'))
+  items.forEach((item,idx)=>{
+   const row=el('div','saved-chip')
+   const go=el('button','saved-load',item.a.name+' → '+item.b.name)
+   go.type='button'
+   go.onclick=()=>{
+    choose(points[0],item.a.point,item.a.name,true)
+    choose(points[1],item.b.point,item.b.name,true)
+    status.textContent='Đã điền tuyến quen. Bấm Tìm tuyến ô tô để tải đường mới.'
+   }
+   const del=el('button','saved-del','×')
+   del.type='button'
+   del.setAttribute('aria-label','Xóa tuyến quen '+(idx+1))
+   del.onclick=()=>{
+    const next=readSaved()
+    next.splice(idx,1)
+    writeSaved(next)
+    renderSaved()
+   }
+   row.append(go,del)
+   savedBox.append(row)
+  })
+ }
+ function saveCurrent(){
+  const [a,b]=points
+  if(!a.point||!b.point)return
+  const entry={a:{name:a.input.value.trim()||coordinates(a.point),point:a.point},b:{name:b.input.value.trim()||coordinates(b.point),point:b.point}}
+  const sig=x=>x.a.point.map(v=>v.toFixed(4)).join(',')+'|'+x.b.point.map(v=>v.toFixed(4)).join(',')
+  const rest=readSaved().filter(x=>sig(x)!==sig(entry))
+  const ok=writeSaved([entry,...rest].slice(0,2))
+  if(!ok){
+   status.textContent='Trình duyệt đang chặn lưu cục bộ. Không lưu được tuyến quen.'
+   return
+  }
+  renderSaved()
+  status.textContent='Đã lưu tuyến quen trên trình duyệt này.'
+ }
+ saveBtn.onclick=saveCurrent
  function fit(){
   const box=layer.getBounds()
   if(!box.isValid())return map.setView([21.02,105.82],12,{animate:false})
@@ -32,14 +88,22 @@ const planner=(()=>{
    $('map').focus()
   }
  }
+ function setSubmitText(label){
+  const span=submit.querySelector('span')
+  if(span)span.textContent=label
+  else submit.lastChild.textContent=label
+ }
  function reset(){
-  request?.abort()
+  if(request)request.abort()
   request=null
   paths=[]
+  lastRoutes=null
   submit.disabled=false
-  submit.lastChild.textContent='Tìm tuyến'
+  setSubmitText('Tìm tuyến ô tô')
+  saveBtn.hidden=true
   status.textContent=''
   weatherBox.replaceChildren()
+  histStatus.replaceChildren()
   results.replaceChildren()
   pick(null)
   draw()
@@ -47,10 +111,10 @@ const planner=(()=>{
  function fail(text){
   submit.disabled=false
   status.textContent=text
-  submit.lastChild.textContent='Thử lại'
+  setSubmitText('Thử lại')
   status.scrollIntoView({block:'nearest'})
  }
- function choose(p,point,name){
+ function choose(p,point,name,fromPick=false){
   if(!valid(point)){fail('Điểm nằm ngoài phạm vi bản đồ Hà Nội.');return}
   if(p===points[0])gps++
   p.input.value=name||coordinates(point)
@@ -59,7 +123,8 @@ const planner=(()=>{
   reset()
   fit()
   status.textContent='Đã chọn '+p.letter+' · '+p.input.value
-  p.input.focus()
+  saveBtn.hidden=!(points[0].point&&points[1].point)
+  if(!fromPick)p.input.blur()
  }
  function matches(p,exactOnly=false){
   const typed=norm(p.input.value)
@@ -78,7 +143,7 @@ const planner=(()=>{
     const label=places.length>1?name+' · Nơi '+(i+1)+' · '+coordinates(point):name
     const button=el('button','',label)
     button.type='button'
-    button.onclick=()=>choose(p,point,label)
+    button.onclick=()=>choose(p,point,label,true)
     p.list.append(button)
    }
   }
@@ -107,35 +172,42 @@ const planner=(()=>{
   p.pick.onclick=()=>pick(picking===p?null:p)
  }
  map.on('click',({latlng})=>{
-  if(picking)choose(picking,[latlng.lng,latlng.lat])
+  if(picking)choose(picking,[latlng.lng,latlng.lat],'',true)
  })
  $('map').addEventListener('keydown',e=>{
   if(!picking)return
   if(e.key==='Enter'){
    e.preventDefault()
    const {lng,lat}=map.getCenter()
-   choose(picking,[lng,lat])
+   choose(picking,[lng,lat],'',true)
   }
   if(e.key==='Escape'){picking.pick.focus();pick(null)}
  })
  $('useGPS').onclick=()=>{
   const id=++gps
   status.textContent='Đang lấy vị trí…'
-  const error=()=>{if(gps===id)status.textContent='Không lấy được vị trí. Thử lại bằng nút vị trí hoặc chọn trên bản đồ.'}
+  const error=()=>{
+   if(gps!==id)return
+   const btn=el('button','ghost-btn','Chọn điểm đi trên bản đồ')
+   btn.type='button'
+   btn.onclick=()=>pick(points[0])
+   status.textContent='Không lấy được vị trí. '
+   status.append(btn)
+  }
   if(!navigator.geolocation)return error()
   navigator.geolocation.getCurrentPosition(({coords})=>{
-   if(gps===id)choose(points[0],[coords.longitude,coords.latitude])
+   if(gps===id)choose(points[0],[coords.longitude,coords.latitude],'',true)
   },error,{timeout:8000})
  }
  function parse(data){
-  if(data?.code==='NoRoute'||data?.code==='NoSegment'||data?.code==='Ok'&&data.routes?.length===0)
+  if(data&&(data.code==='NoRoute'||data.code==='NoSegment'||(data.code==='Ok'&&data.routes&&data.routes.length===0)))
    throw Error('Không tìm thấy tuyến ô tô giữa hai điểm. Hãy chọn điểm gần đường hơn.')
-  if(data?.code!=='Ok'||!Array.isArray(data.routes))throw Error('OSRM không trả được tuyến. Hãy thử lại.')
+  if(!data||data.code!=='Ok'||!Array.isArray(data.routes))throw Error('OSRM không trả được tuyến. Hãy thử lại.')
   return data.routes.map(r=>{
-   const xy=r?.geometry?.coordinates
-   if(!r||![r.distance,r.duration].every(n=>Number.isFinite(n)&&n>=0)||r.geometry?.type!=='LineString'||
+   const xy=r&&r.geometry&&r.geometry.coordinates
+   if(!r||![r.distance,r.duration].every(n=>Number.isFinite(n)&&n>=0)||!r.geometry||r.geometry.type!=='LineString'||
       !Array.isArray(xy)||xy.length<2||!xy.every(valid)||!Array.isArray(r.legs)||!r.legs.length||
-      !r.legs.every(l=>Array.isArray(l?.steps)&&l.steps.every(s=>s&&typeof s==='object'&&(s.name==null||typeof s.name==='string'))))
+      !r.legs.every(l=>Array.isArray(l&&l.steps)&&l.steps.every(s=>s&&typeof s==='object'&&(s.name==null||typeof s.name==='string'))))
     throw Error('Dữ liệu tuyến từ OSRM không hợp lệ.')
    const names=new Set(r.legs.flatMap(l=>l.steps.map(s=>roadName((s.name||'').trim()))).filter(Boolean))
    return {distance:r.distance,duration:r.duration,coords:xy.map(pos),names}
@@ -145,67 +217,117 @@ const planner=(()=>{
   paths.forEach((path,i)=>{
    const on=i===index
    path.setStyle({color:on?'#0a5f99':'#596979',weight:on?6:4,dashArray:on?null:'9 7'})
-   results.children[i].firstChild.setAttribute('aria-pressed',on)
+   if(results.children[i]&&results.children[i].firstChild)results.children[i].firstChild.setAttribute('aria-pressed',on)
   })
-  paths[index].bringToFront()
+  if(paths[index])paths[index].bringToFront()
   fit()
  }
- function show(routes,history){
+ function renderHistoryNote(card,r,history,loading=false){
+  if(loading){
+   card.append(el('p','meta-line','Đang kiểm tra lịch sử ngập trên các đường của tuyến này…'))
+   return
+  }
+  if(!history){
+   card.append(el('p','warn-note','Chưa kiểm tra được lịch sử ngập trên các đường của tuyến này.'))
+   return
+  }
   const recorded=new Map(Object.keys(history).map(name=>[roadName(name),name]))
+  const matches=[...r.names].filter(n=>recorded.has(n))
+  if(!matches.length){
+   card.append(el('p','','Chưa có ghi nhận ngập trên các đường của tuyến này. '+noHistory))
+   return
+  }
+  card.append(el('p','','Lịch sử theo tên đường (có thể ở đoạn khác):'))
+  for(const n of matches){
+   const name=recorded.get(n),places=(roads&&roads[n])||[]
+   const info=el('button','streetReport',name+' · '+history[name].count+' ngày ghi nhận, gần nhất '+displayDate(history[name].latest))
+   info.type='button'
+   info.onclick=()=>sources(-1,name)
+   card.append(info)
+   if(places.length>1&&!placeOf(n,places))card.append(el('p','',name+' · có thể là đường cùng tên ở nơi khác.'))
+  }
+ }
+ function show(routes,history,activeIndex=0,historyLoading=false){
+  lastRoutes=routes
+  results.replaceChildren()
+  histStatus.replaceChildren()
+  if(historyLoading){
+   histStatus.append(el('span','','Đang kiểm tra lịch sử tuyến…'))
+  }else if(!history){
+   const retry=el('button','ghost-btn','Thử lại lịch sử')
+   retry.type='button'
+   retry.onclick=async()=>{
+    retry.disabled=true
+    try{
+     const h=await roadHistory()
+     if(lastRoutes===routes)show(routes,h,getActiveIndex(),false)
+    }catch{
+     if(lastRoutes!==routes||!histStatus.firstChild)return
+     retry.disabled=false
+     histStatus.firstChild.textContent='Vẫn chưa tải được lịch sử tuyến. '
+    }
+   }
+   histStatus.append(el('span','','Chưa kiểm tra được lịch sử tuyến. '),retry)
+  }
   paths=routes.map((r,i)=>{
    const card=el('article'),button=el('button','routeChoice')
+   button.type='button'
    button.append(el('strong','','Tuyến '+(i+1)),el('span','',fmt(r.distance/1000)+' km · '+fmt(r.duration/60)+' phút'))
    button.onclick=()=>selectRoute(i)
    card.append(button,el('p','','Ô tô · Chưa tính kẹt xe'))
-   const matches=[...r.names].filter(n=>recorded.has(n))
-   if(!matches.length)card.append(el('p','','Chưa có ghi nhận ngập trên các đường của tuyến này. '+noHistory))
-   else{
-    card.append(el('p','','Từng có ghi nhận trên đường này, có thể ở đoạn khác.'))
-    for(const n of matches){
-     const name=recorded.get(n),places=roads[n]||[]
-     const info=el('button','streetReport',name+' · '+history[name].count+' ngày ghi nhận, gần nhất '+displayDate(history[name].latest))
-     info.onclick=()=>sources(-1,name)
-     card.append(info)
-     if(places.length>1&&!placeOf(n,places))card.append(el('p','',name+' · có thể là đường cùng tên ở nơi khác.'))
-    }
-   }
+   renderHistoryNote(card,r,history,historyLoading)
    results.append(card)
    return L.polyline(r.coords,{interactive:false})
   })
   draw()
-  selectRoute(0)
+  selectRoute(Math.min(activeIndex,routes.length-1))
+  saveBtn.hidden=!(points[0].point&&points[1].point)
   status.textContent='OSRM · '+routes.length+' tuyến ô tô'
-  status.scrollIntoView({block:'start'})
+  status.scrollIntoView({block:'nearest'})
+ }
+ function getActiveIndex(){
+  for(let i=0;i<results.children.length;i++){
+   const btn=results.children[i].firstChild
+   if(btn&&btn.getAttribute('aria-pressed')==='true')return i
+  }
+  return 0
  }
  async function destinationWeather(current,point,forecast){
-  weatherBox.textContent='Đang tải thời tiết điểm đến…'
+  weatherBox.textContent='Đang tải mưa mô hình tại điểm đến…'
   const w=await forecast
   if(request!==current)return
   if(!w){
-   const retry=el('button','','Thử lại thời tiết')
+   const retry=el('button','ghost-btn','Thử lại thời tiết')
+   retry.type='button'
    retry.onclick=()=>destinationWeather(current,point,browserWeather(...pos(point)).catch(()=>null))
-   weatherBox.replaceChildren(el('p','','Chưa lấy được thời tiết điểm đến.'),retry)
+   weatherBox.replaceChildren(el('p','','Chưa lấy được thời tiết điểm đến. Vẫn có thể xem và đổi tuyến.'),retry)
    return
   }
+  const [rainText]=rainIntensity(w.totals[0],w.quarter)
   const next=w.hours.find(h=>h[1]>0)
-  weatherBox.replaceChildren(el('strong','','Mưa hiện tại ở điểm đến · '+fmt(w.rain)+' mm'),
-   el('p','',next?'Giờ mưa kế tiếp: '+viTime(next[0]):'Chưa dự báo mưa trong 48 giờ'),
-   el('p','','Open-Meteo · Dự báo mô hình'))
+  const head='Mưa mô hình tại B · '+viTime(w.time)+(w.old?' (Dữ liệu cũ)':'')
+  weatherBox.replaceChildren(
+   el('strong','',head),
+   el('p','','Hiện tại: '+fmt(w.rain)+' mm · 15p: '+fmt(w.quarter)+' mm · 1h: '+fmt(w.totals[0])+' mm ('+rainText+')'),
+   el('p','',next?'Dự báo giờ mưa kế tiếp: '+viTime(next[0])+' (~'+fmt(next[1])+' mm)':'Chưa dự báo mưa trong 48 giờ tới'),
+   el('p','','Open-Meteo · Không có số đo ngập tại mặt đường')
+  )
  }
  async function search(){
   if(submit.disabled)return
   reset()
   const current=request=new AbortController()
-  const signal=AbortSignal.any([current.signal,AbortSignal.timeout(10000)])
+  const t=makeTimeoutSignal(10000,current.signal)
   submit.disabled=true
   if(!entries){
    await loadRoads()
-   if(current!==request||!entries)return
+   if(current!==request||!entries){t.clear();return}
   }
   for(const p of points){
    if(p.point)continue
-   const options=matches(p,true),name=options[0]?.name
+   const options=matches(p,true),name=options[0]&&options[0].name
    if(options.length!==1||roads[name].length!==1||!valid(roads[name][0])){
+    t.clear()
     suggest(p)
     fail('Chọn '+p.letter+' từ danh sách gợi ý hoặc trên bản đồ. Nếu trùng tên, hãy chọn đúng nơi.')
     p.input.focus()
@@ -217,41 +339,46 @@ const planner=(()=>{
   }
   const [a,b]=points.map(p=>p.point)
   draw()
-  if(a[0]===b[0]&&a[1]===b[1]){fail('Điểm đi và điểm đến trùng nhau. Hãy đổi một điểm.');return}
+  if(a[0]===b[0]&&a[1]===b[1]){t.clear();fail('Điểm đi và điểm đến trùng nhau. Hãy đổi một điểm.');return}
   status.textContent='Đang tìm tuyến…'
   const url='https://router.project-osrm.org/route/v1/driving/'+a.join(',')+';'+b.join(',')+'?alternatives=true&steps=true&overview=full&geometries=geojson'
-  const forecast=browserWeather(...pos(b),signal).catch(()=>null)
+  const forecast=browserWeather(...pos(b),t.signal).catch(()=>null)
+  const historyPromise=roadHistory().catch(()=>null)
   try{
-   const [response,history]=await Promise.race([
-    Promise.all([fetch(url,{signal,cache:'no-store'}),roadHistory().catch(()=>null)]),
-    new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
-   ])
-   if(!history)throw Error('Không tải được lịch sử ngập. Hãy thử lại.')
+   const response=await fetch(url,{signal:t.signal,cache:'no-store'})
    const data=await response.json().catch(()=>null)
-   if(!response.ok&&!['NoRoute','NoSegment'].includes(data?.code))throw Error('OSRM tạm thời không khả dụng. Hãy thử lại.')
+   if(!response.ok&&!['NoRoute','NoSegment'].includes(data&&data.code))throw Error('OSRM tạm thời không khả dụng. Hãy thử lại.')
    const routes=parse(data)
    if(request!==current)return
-   show(routes,history)
+   show(routes,null,0,true)
    submit.disabled=false
+   setSubmitText('Tìm tuyến ô tô')
+   historyPromise.then(h=>{if(request===current&&lastRoutes===routes)show(routes,h,getActiveIndex(),false)})
    await destinationWeather(current,b,forecast)
   }catch(e){
    if(request!==current)return
-   if(signal.aborted)fail('Hết thời gian chờ 10 giây. Hãy thử lại.')
+   if(t.isTimeout())fail('Hết thời gian chờ 10 giây. Hãy thử lại.')
    else if(e instanceof TypeError)fail('Lỗi mạng khi tìm tuyến. Kiểm tra kết nối rồi thử lại.')
    else fail(e.message)
-  }
+  }finally{t.clear()}
  }
  form.onsubmit=e=>{e.preventDefault();search()}
  mode.onchange=()=>view('routes')
+ function setDestination(point,name){
+  choose(points[1],point,name,true)
+ }
  function sync(routing){
-  mode.hidden=!routing
-  const on=routing&&mode.value==='city'
+  mode.hidden=!routing||live
+  if(live)mode.value='city'
+  const on=routing&&(live||mode.value==='city')
   $('planner').hidden=!on
   document.body.classList.toggle('cityRouting',on)
   if(on){
    play(false)
+   renderSaved()
    loadRoads()
    layer.addTo(map)
+   saveBtn.hidden=!(points[0].point&&points[1].point)
   }else{
    gps++
    if(submit.disabled)reset()
@@ -259,5 +386,5 @@ const planner=(()=>{
    layer.remove()
   }
  }
- return {get active(){return !$('planner').hidden},fit,sync}
+ return {get active(){return !$('planner').hidden},fit,sync,setDestination,getState:()=>({a:points[0].point,b:points[1].point})}
 })()

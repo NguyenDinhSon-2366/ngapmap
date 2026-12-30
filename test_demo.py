@@ -119,7 +119,70 @@ def test_unmonitored_route_never_best():
     assert choose([ok], [('Không điểm A', 2.0, [], []), ('Không điểm B', 4.0, [], [])])['best'] is None
 
 
+@pytest.mark.parametrize('flag',[None,'0','true'])
+def test_reports_disabled(tmp_path,monkeypatch,flag):
+    from fastapi.testclient import TestClient
+    import app
+    monkeypatch.delenv('NGAPMAP_ENABLE_REPORTS',raising=False)
+    if flag is not None:
+        monkeypatch.setenv('NGAPMAP_ENABLE_REPORTS',flag)
+    monkeypatch.setattr(c,'DB',tmp_path/'reports.db')
+    client=TestClient(app.app)
+    report=dict(scenario=1,seed=0,minute=0,zone=0,session='a'*32,device='b'*32,flooded=True)
+    assert client.get('/api/settings').json()['reportsEnabled'] is False
+    assert client.post('/api/reports',json=report).status_code==403
+    assert not c.DB.exists()
+
+
+def test_report_retention(tmp_path,monkeypatch):
+    import sqlite3
+    from contextlib import closing
+    from fastapi.testclient import TestClient
+    import app
+    monkeypatch.setenv('NGAPMAP_ENABLE_REPORTS','1')
+    monkeypatch.setattr(c,'DB',tmp_path/'reports.db')
+    monkeypatch.setattr(c,'MAX_REPORT_ROWS',2)
+    client=TestClient(app.app)
+    assert client.get('/api/settings').json()['reportsEnabled'] is True
+    report=dict(scenario=1,seed=0,zone=0,session='a'*32,device='b'*32,flooded=True)
+    with closing(sqlite3.connect(c.DB)) as db:
+        db.execute('''CREATE TABLE session_reports(session TEXT,scenario INTEGER,seed INTEGER,
+            minute INTEGER,zone INTEGER,device TEXT,flooded INTEGER,
+            PRIMARY KEY(session,scenario,seed,minute,zone,device))''')
+        with db:
+            db.execute("INSERT INTO session_reports VALUES ('legacy',1,0,9,0,'old',1)")
+        before=c.DB.read_bytes()
+        assert client.get('/api/health').json()['reports']['dbReadable'] is True
+        assert c.DB.read_bytes()==before
+        def send(minute):
+            assert client.post('/api/reports',json=dict(report,minute=minute)).status_code==200
+        send(0)
+        assert db.execute('SELECT created_at FROM session_reports WHERE minute=9').fetchone()==(0,)
+        assert db.execute('SELECT created_at FROM session_reports WHERE minute=0').fetchone()[0]>0
+        with db:
+            db.execute('UPDATE session_reports SET created_at=1 WHERE minute=0')
+        send(1)
+        assert db.execute('SELECT minute FROM session_reports ORDER BY minute').fetchall()==[(1,),(9,)]
+        send(2)
+        with db:
+            db.execute('UPDATE session_reports SET created_at=created_at-60 WHERE minute=2')
+        send(3)
+        assert db.execute('SELECT minute FROM session_reports ORDER BY minute').fetchall()==[(1,),(3,)]
+        with db:
+            db.execute('UPDATE session_reports SET created_at=(SELECT created_at FROM session_reports WHERE minute=1)')
+        send(4)
+        assert db.execute('SELECT minute FROM session_reports ORDER BY minute').fetchall()==[(3,),(4,)]
+
+
+def test_gzip():
+    from fastapi.testclient import TestClient
+    import app
+    response=TestClient(app.app).get('/static/duong.json',headers={'Accept-Encoding':'gzip'})
+    assert response.status_code==200 and response.headers.get('content-encoding')=='gzip'
+
+
 def test_reports(tmp_path,monkeypatch):
+    monkeypatch.setenv('NGAPMAP_ENABLE_REPORTS','1')
     from fastapi.testclient import TestClient
     import app
     monkeypatch.setattr(c,'DB',tmp_path/'tmp.db')
@@ -161,6 +224,7 @@ def test_old_peak_is_released_after_subthreshold_storm():
 
 
 def test_replay(tmp_path,monkeypatch):
+    monkeypatch.setenv('NGAPMAP_ENABLE_REPORTS','1')
     from fastapi.testclient import TestClient
     import app
     monkeypatch.setattr(c,'DB',tmp_path/'replay.db')
@@ -225,6 +289,7 @@ def test_invalid_threshold(theta):
 
 
 def test_database_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setenv('NGAPMAP_ENABLE_REPORTS','1')
     import app
     from fastapi.testclient import TestClient
     monkeypatch.setattr(c,'DB',tmp_path)

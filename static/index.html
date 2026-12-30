@@ -1,75 +1,91 @@
 <!doctype html>
 <html lang="vi">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NgậpMap · Theo dõi ngập cục bộ</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NgậpMap · Theo dõi mưa và lịch sử ngập Hà Nội</title>
 <link rel="icon" href="/static/logo.svg">
 <link rel="stylesheet" href="/static/leaflet/leaflet.css">
 <link rel="stylesheet" href="/static/font/be.css"><link rel="stylesheet" href="/static/style.css">
-<body><header>
- <strong class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2C11 2 4.5 8.7 4.5 17.3 4.5 28 20 39 20 39s15.5-11 15.5-21.7C35.5 8.7 29 2 20 2Z" fill="#0b3a5b"/><circle cx="20" cy="17.5" r="10.5" fill="#fff"/><path d="M9.5 18q2.2-2 4.5-.6 3 1.9 6 0t6 0q2.3 1.4 4.5.1A10.5 10.5 0 0 1 9.5 18Z" fill="#0a76ba"/><path d="M11 23q2-1 3.5 0 2.8 1.7 5.5 0t5.5 0q1.5 1 3.5 0" fill="none" stroke="#fff" stroke-width="1.8"/></svg>Ngập<span>Map</span></strong>
+<body class="live"><header>
+ <strong class="brand"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2C11 2 4.5 8.7 4.5 17.3 4.5 28 20 39 20 39s15.5-11 15.5-21.7C35.5 8.7 29 2 20 2Z" fill="#0b3a5b"/><circle cx="20" cy="17.5" r="10.5" fill="#fff"/><path d="M9.5 18q2.2-2 4.5-.6 3 1.9 6 0t6 0q2.3 1.4 4.5.1A10.5 10.5 0 0 1 9.5 18Z" fill="#0a76ba"/><path d="M11 23q2-1 3.5 0 2.8 1.7 5.5 0t5.5 0q1.5 1 3.5 0" fill="none" stroke="#fff" stroke-width="1.8"/></svg>Ngập<span>Map</span></strong>
  <nav aria-label="Màn hình">
   <button data-tab="map" data-icon="map" aria-current="page">Bản đồ</button>
-  <button data-tab="routes" data-icon="route">Chọn tuyến</button>
-  <button data-tab="sim" data-icon="chart">Mô phỏng</button>
+  <button data-tab="routes" data-icon="route">Tìm tuyến</button>
+  <button data-tab="sim" data-icon="chart">Học thuật</button>
  </nav>
- <button id="info">Dữ liệu và nguồn</button>
- <button id="demo" class="primary" data-icon="play">Xem demo</button>
+ <div class="head-actions">
+  <button id="info" data-icon="info" aria-label="Dữ liệu và nguồn" title="Dữ liệu và nguồn"></button>
+  <button id="demo" class="primary" data-icon="play">Demo 90s</button>
+ </div>
 </header>
-<div id="modebar" role="region" aria-label="Chế độ dữ liệu">
- <select id="mode" aria-label="Chế độ"><option value="history">Phát lại trận mưa</option><option value="current">Hiện tại</option><option value="simulation">Mô phỏng</option></select>
- <select id="event" aria-label="Trận mưa"></select><span id="modeText"></span>
+<div id="modebar" role="region" aria-label="Chế độ Học thuật" hidden>
+ <select id="mode" aria-label="Chế độ"><option value="history">Phát lại trận mưa</option><option value="simulation">Mô phỏng</option><option value="current">Hiện tại</option></select>
+ <select id="event" aria-label="Trận mưa"></select>
+ <span id="modeText"></span>
+ <button type="button" id="backLive">Về Hiện tại</button>
 </div>
 <dialog id="sources" aria-label="Dữ liệu và nguồn"><button id="close">Đóng</button><div id="sourceContent"></div></dialog>
 <main>
  <section id="geo">
   <div class="frame">
    <div role="region" id="map" aria-label="Bản đồ Hà Nội"></div>
-   <form id="search"><input id="street" type="search" placeholder="Tìm tên đường" aria-label="Tên đường"><button>Tìm</button>
-    <button type="button" id="pastLayer" data-icon="wave" aria-pressed="false" aria-label="Điểm từng ngập" title="Điểm từng ngập"></button></form>
+   <div class="search-wrap">
+    <form id="search" autocomplete="off"><input id="street" type="search" placeholder="Tìm tên đường…" aria-label="Tên đường" aria-controls="streetList"><button type="submit">Tìm</button>
+     <button type="button" id="pastLayer" data-icon="wave" aria-pressed="false" aria-label="Lớp lịch sử ngập" title="Lớp lịch sử ngập"><span>Lịch sử</span></button></form>
+    <div id="streetList" class="choices street-choices" hidden></div>
+   </div>
+   <button type="button" id="checkAreaWeather" class="floating-action" hidden>Xem mưa vùng này</button>
+   <button type="button" id="fitPast" class="floating-action secondary" hidden>Xem toàn Hà Nội</button>
    <span id="credit">© OpenStreetMap contributors</span>
    <div id="pickHint" role="status" hidden></div>
    <div class="legend"><span class="wet"><i></i>Đang ngập</span><b>Nguy cơ 15 phút tới</b><span class="l0"><i></i>Thấp</span><span class="l1"><i></i>Vừa</span><span class="l2"><i></i>Cao</span><span class="record ngap"><i></i>Từng ngập</span><span class="record nguy_co"><i></i>Từng cảnh báo</span></div>
-   <div class="zoom"><button id="locate" title="Vị trí của tôi" aria-label="Vị trí của tôi" data-icon="pin"></button><button id="home" data-icon="target" title="Xem toàn vùng" aria-label="Xem toàn vùng"></button><button id="plus" aria-label="Phóng to">+</button><button id="minus" aria-label="Thu nhỏ">−</button></div>
+   <div class="zoom"><button id="locate" title="Vị trí của tôi" aria-label="Vị trí của tôi" data-icon="pin"></button><button id="home" data-icon="target" title="Về Bách Khoa" aria-label="Về Bách Khoa"></button><button id="plus" aria-label="Phóng to">+</button><button id="minus" aria-label="Thu nhỏ">−</button></div>
   </div>
   <aside id="panel" aria-label="Thông tin khu vực">
    <select id="routeMode" aria-label="Phạm vi tuyến" hidden>
-    <option value="sample">Tuyến mẫu có dự báo</option>
     <option value="city">Toàn Hà Nội</option>
+    <option value="sample">Tuyến mẫu có dự báo</option>
    </select>
-   <button id="handle" aria-label="Mở bảng thông tin" aria-expanded="false" aria-controls="details"></button>
+   <button id="handle" aria-label="Mở bảng thông tin" aria-expanded="false" aria-controls="weather"></button>
    <section id="planner" aria-label="Tìm tuyến toàn Hà Nội" hidden>
-    <h1>Tìm tuyến toàn Hà Nội</h1>
-    <form id="cityForm" autocomplete="off">
-     <div class="endpoint">
-      <label for="origin">Điểm đi</label>
-      <div class="pointRow"><input id="origin" type="search" placeholder="Nhập tên đường" aria-controls="originList">
-       <button type="button" id="useGPS" data-icon="pin" aria-label="Dùng vị trí hiện tại làm điểm đi" title="Vị trí hiện tại"></button>
-       <button type="button" id="pickA" data-icon="map" aria-label="Chọn điểm đi trên bản đồ" title="Chọn trên bản đồ" aria-pressed="false"></button>
+    <div class="planner-scroll">
+     <div class="planner-head"><h1>Tìm tuyến toàn Hà Nội</h1><span class="vehicle-tag">Ô tô · Chưa tính kẹt xe</span></div>
+     <div id="savedRoutes" class="saved-routes" hidden></div>
+     <form id="cityForm" autocomplete="off">
+      <div class="endpoint">
+       <label for="origin">Điểm đi</label>
+       <div class="pointRow"><input id="origin" type="search" placeholder="Nhập tên đường hoặc GPS" aria-controls="originList">
+        <button type="button" id="useGPS" data-icon="pin" aria-label="Dùng vị trí hiện tại làm điểm đi" title="Vị trí hiện tại"></button>
+        <button type="button" id="pickA" data-icon="map" aria-label="Chọn điểm đi trên bản đồ" title="Chọn trên bản đồ" aria-pressed="false"></button>
+       </div>
+       <div id="originList" class="choices"></div>
       </div>
-      <div id="originList" class="choices"></div>
-     </div>
-     <div class="endpoint">
-      <label for="destinationRoad">Điểm đến</label>
-      <div class="pointRow"><input id="destinationRoad" type="search" placeholder="Nhập tên đường" aria-controls="destinationRoadList">
-       <button type="button" id="pickB" data-icon="map" aria-label="Chọn điểm đến trên bản đồ" title="Chọn trên bản đồ" aria-pressed="false"></button>
+      <div class="endpoint">
+       <label for="destinationRoad">Điểm đến</label>
+       <div class="pointRow"><input id="destinationRoad" type="search" placeholder="Nhập tên đường hoặc ghim" aria-controls="destinationRoadList">
+        <button type="button" id="pickB" data-icon="map" aria-label="Chọn điểm đến trên bản đồ" title="Chọn trên bản đồ" aria-pressed="false"></button>
+       </div>
+       <div id="destinationRoadList" class="choices"></div>
       </div>
-      <div id="destinationRoadList" class="choices"></div>
-     </div>
-     <p id="routePrivacy">Vị trí theo tên đường là gần đúng. Khi tìm tuyến, OSRM nhận cả hai tọa độ và Open-Meteo nhận tọa độ điểm đến. NgậpMap không lưu vị trí.</p>
-     <button id="findRoute" class="primary" data-icon="route" aria-describedby="routePrivacy">Tìm tuyến</button>
-    </form>
-    <p id="routeStatus" role="status"></p>
-    <div id="routeWeather" role="status"></div>
-    <div id="cityResults"></div>
+      <p id="routePrivacy">Tuyến quen chỉ lưu trên trình duyệt này. Vị trí theo tên đường là gần đúng. Khi tìm tuyến, OSRM nhận tọa độ A/B và Open-Meteo nhận tọa độ điểm đến.</p>
+     </form>
+     <p id="routeStatus" role="status"></p>
+     <div id="routeWeather" role="status"></div>
+     <div id="routeHistoryStatus" role="status"></div>
+     <div id="cityResults"></div>
+    </div>
+    <div class="route-submit-bar">
+     <button type="button" id="saveRouteBtn" class="ghost-btn" hidden>Lưu tuyến</button>
+     <button type="submit" form="cityForm" id="findRoute" class="primary" data-icon="route" aria-describedby="routePrivacy"><span>Tìm tuyến ô tô</span></button>
+    </div>
    </section>
-   <section id="weather" hidden></section>
-   <div id="summary">
+   <section id="weather"></section>
+   <div id="summary" hidden>
     <h1 id="title">Đang tải trận mưa…</h1>
     <p id="subtitle"></p>
     <button id="suggest" data-icon="route"><span></span></button>
    </div>
-   <div id="details"><div id="trip"><label>Từ cổng Bách Khoa đến <select id="destination"></select></label><p>Ô tô · Chưa tính kẹt xe. Tuyến ngoài điểm theo dõi chưa được đánh giá ngập.</p></div><section id="fact"></section><div id="cards"></div><p id="note"></p></div>
+   <div id="details" hidden><div id="trip"><label>Từ cổng Bách Khoa đến <select id="destination"></select></label><p>Ô tô · Chưa tính kẹt xe. Tuyến ngoài điểm theo dõi chưa được đề xuất.</p></div><section id="fact"></section><div id="cards"></div><p id="note"></p></div>
    <div id="narrative" hidden>
     <p>Trận mô phỏng được chọn để minh họa</p><h1 id="chapter"></h1>
     <p id="storyText" aria-live="polite"></p>
@@ -79,7 +95,20 @@
   </aside>
  </section>
  <section id="sim" hidden>
-  <div class="form"><h1>Mô phỏng trận mưa</h1><label>Kịch bản<select id="scenario"></select></label><form id="seedform"><label>Seed<input type="number" id="seed" required min="0"></label><button>Áp dụng</button></form></div>
+  <div class="academic-banner">
+   <div>
+    <h1>Học thuật &amp; Mô phỏng</h1>
+    <p>Dữ liệu trong mục này gồm phát lại 5 trận mưa, mô hình hai bể giả định và kiểm định B2/RQ3 — không phải số đo hiện trường.</p>
+   </div>
+   <div class="academic-nav">
+    <button type="button" id="openReplayMap" class="primary" data-icon="map">Phát lại 5 trận (Bản đồ)</button>
+    <button type="button" id="openSampleRoutes" data-icon="route">Tuyến mẫu Bách Khoa</button>
+    <button type="button" id="openAcademicDemo" data-icon="play">Demo 90s</button>
+    <button type="button" id="simBackLive">Về Hiện tại</button>
+   </div>
+  </div>
+  <div id="simStatus" role="status" hidden><span></span><button type="button" id="simRetry">Thử lại</button></div>
+  <div class="form"><h2>Mô phỏng trận mưa</h2><label>Kịch bản<select id="scenario"></select></label><form id="seedform"><label>Seed<input type="number" id="seed" required min="0"></label><button>Áp dụng</button></form></div>
   <div id="kpi"></div>
   <article><div class="line"><h2>Mưa và mực nước</h2><label>Làm nổi<select id="focus"></select></label></div>
    <canvas id="hydro" role="img" aria-label="Biểu đồ mưa và độ sâu nước theo phút" aria-describedby="rainSummary waterSummary"></canvas>
@@ -109,7 +138,7 @@
   </article>
  </section>
  <div id="messages" role="status" aria-live="polite"></div>
- <footer>
+ <footer hidden>
   <div class="controls">
    <button id="play" disabled aria-label="Phát" class="primary"></button>
    <button id="reset" aria-label="Làm lại" title="Làm lại" data-icon="reset"></button>

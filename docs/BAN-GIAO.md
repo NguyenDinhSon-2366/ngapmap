@@ -1,5 +1,48 @@
 # Báo cáo bàn giao NgậpMap (bản Hà Nội — 27/12/2026)
 
+## Cập nhật sau nâng cấp Mobile-First
+
+Phiên mới mở **Hiện tại** để tra cứu mưa và lịch sử. **Tìm tuyến** mở **Toàn Hà Nội**. Phát lại, mô phỏng và tuyến mẫu nằm trong **Học thuật**. Xem [luồng sử dụng, quyền riêng tư và khả năng chịu lỗi](NGAPMAP-MOBILE.md#cập-nhật-sau-nâng-cấp-mobile-first).
+
+### API và vận hành
+
+- FastAPI bật `GZipMiddleware(minimum_size=1000)`. `GET /api/settings` giữ các trường cũ và thêm `reportsEnabled: boolean`.
+- Mặc định `NGAPMAP_ENABLE_REPORTS=0`. `POST /api/reports` trả HTTP 403, không ghi SQLite. `frames_for()` bỏ qua SQLite nên tệp hỏng không làm gián đoạn `/api/replay`, `/api/state` hoặc `/api/routes`.
+- Chỉ bật cục bộ bằng `$env:NGAPMAP_ENABLE_REPORTS="1"` trước khi khởi động. Máy chủ tự thêm `created_at` vào bảng cũ, ghi thời điểm theo giây Unix (UTC). Mỗi lần ghi, máy chủ dọn dòng có `created_at > 0` quá 24 giờ (`REPORT_RETENTION_SECONDS=86400`) và giới hạn tổng số dòng (`MAX_REPORT_ROWS=5000`).
+- `GET /api/health` chỉ đọc dữ liệu và trạng thái bộ nhớ đệm, không tạo bảng, gọi mạng hay ghi cache. [render.yaml](../render.yaml#L9) đặt `healthCheckPath: /api/health` và `NGAPMAP_ENABLE_REPORTS` bằng `"0"`.
+
+Phản hồi `GET /api/health` có bốn trường cấp cao nhất.
+
+| Trường | Kiểu và ý nghĩa |
+|---|---|
+| `status` | `ok` hoặc `degraded` trả HTTP 200. Chỉ `error` do lỗi dữ liệu lõi trả HTTP 503. |
+| `data` | `ok` hoặc `error` cho dữ liệu lõi. |
+| `weatherCache` | `present` và `stale` là boolean. `ageSeconds` là số giây hoặc `null`. Cache thiếu hoặc cũ làm trạng thái thành `degraded` khi dữ liệu lõi tốt. |
+| `reports` | `enabled` là boolean. `dbReadable` là `true`, `false` hoặc `null` nếu chưa có tệp. SQLite không đọc được chỉ gây `degraded` khi bật phản ánh. |
+
+Quản trị ở **Nấc 0** (Git/CSV và `/api/health`). Chỉ triển khai **Nấc 1a** (`/admin` nội bộ và nhật ký dự báo F7) nếu hội đồng yêu cầu.
+
+### Kết quả kiểm chứng sau nâng cấp
+
+`.\.venv\Scripts\python.exe -m pytest -q` đạt **69 passed, 1 warning**. Cảnh báo deprecation đến từ Starlette/AnyIO. **13/13 bộ kiểm thử trình duyệt** trong `work/` đạt.
+
+| Bộ kiểm thử | Phạm vi và kết quả |
+|---|---|
+| `mobile_upgrade.cjs` | 6 nhóm |
+| `hanoi.cjs`, `study.cjs` | Lần lượt 375/768/1440 px và 320/375/768/1440 px. Cả hai có 0 vi phạm axe. |
+| `route.cjs` | 1440/360/667 px, 0 vi phạm axe |
+| `history.cjs`, `keyboard.cjs` | Lần lượt 360/1440 px và 375/768/1440 px |
+| `layout.cjs` | 8 viewport từ 320×568 đến 1440×900, 0 lỗi |
+| `contrast.cjs` | 1.280 kiểm tra, thấp nhất 4,869:1 ≥ 4,5:1 |
+| `tiles.cjs`, `offline.cjs`, `clock.cjs`, `story.cjs` | Đạt |
+| `session.cjs` | Chạy với `NGAPMAP_ENABLE_REPORTS=1` |
+
+**Chưa kiểm chứng** việc triển khai Render sau nâng cấp, mạng 4G, điện thoại thật chạy iOS Safari hoặc Android và trải nghiệm người dùng ngoài đường.
+
+---
+
+**Báo cáo gốc ngày 27/12/2026.** Các mục 1–4 dưới đây giữ nguyên mô tả trước nâng cấp và số liệu thí nghiệm để đối chiếu.
+
 ## 1. Các hạng mục đã hoàn thành
 
 - **Bản đồ cả Hà Nội**: Lớp ô bản đồ OpenStreetMap (cần mạng) đặt trên nền lưu sẵn. Mất mạng thì tự quay về nền lưu sẵn. Bài thử: `work/tiles.cjs`.

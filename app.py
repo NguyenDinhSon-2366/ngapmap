@@ -1,6 +1,7 @@
 import csv
 import os
 import sqlite3
+import time
 from contextlib import closing, contextmanager
 from functools import lru_cache
 import numpy as np
@@ -9,20 +10,26 @@ from fastapi import FastAPI, HTTPException, Depends, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.middleware.gzip import GZipMiddleware
 import config as c
 import sources as src
 from model import historical
 from model import storm, statuses, profiles, train, risk, choose
 
-from weather import weather
+import weather as weather_mod
 app = FastAPI()
-app.get('/api/weather')(weather)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.get('/api/weather')(weather_mod.weather)
 app.mount('/static',StaticFiles(directory=c.ROOT/'static'),name='static')
 
 
 @app.get('/')
 def home():
     return FileResponse(c.ROOT/'static/index.html')
+
+
+def reports_enabled():
+    return os.getenv('NGAPMAP_ENABLE_REPORTS', '0') == '1'
 
 
 @contextmanager
@@ -32,7 +39,10 @@ def database():
             db.execute('''CREATE TABLE IF NOT EXISTS session_reports(
             session TEXT,
             scenario INTEGER, seed INTEGER, minute INTEGER, zone INTEGER,
-            device TEXT, flooded INTEGER, PRIMARY KEY(session,scenario,seed,minute,zone,device))''')
+            device TEXT, flooded INTEGER, created_at INTEGER DEFAULT 0,
+            PRIMARY KEY(session,scenario,seed,minute,zone,device))''')
+            if not any(row[1]=='created_at' for row in db.execute('PRAGMA table_info(session_reports)')):
+                db.execute('ALTER TABLE session_reports ADD COLUMN created_at INTEGER DEFAULT 0')
             yield db
     except sqlite3.Error as exc:
         raise HTTPException(503, 'Cơ sở dữ liệu tạm thời không khả dụng') from exc
@@ -69,10 +79,19 @@ class Report(BaseModel):
 
 @app.post('/api/reports')
 def report(body:Report):
+    if not reports_enabled():
+        raise HTTPException(403, 'Chức năng gửi phản ánh đang tắt trên bản công khai')
     validate(body.scenario,body.seed,body.minute)
     with database() as db, db:
-        db.execute('INSERT OR REPLACE INTO session_reports VALUES (?,?,?,?,?,?,?)',
-                   (body.session,body.scenario,body.seed,body.minute,body.zone,body.device,body.flooded))
+        now=int(time.time())
+        db.execute('INSERT OR REPLACE INTO session_reports VALUES (?,?,?,?,?,?,?,?)',
+                   (body.session,body.scenario,body.seed,body.minute,body.zone,body.device,body.flooded,now))
+        db.execute('DELETE FROM session_reports WHERE created_at > 0 AND created_at < ?',
+                   (now-c.REPORT_RETENTION_SECONDS,))
+        excess=db.execute('SELECT COUNT(*) FROM session_reports').fetchone()[0]-c.MAX_REPORT_ROWS
+        if excess>0:
+            db.execute('''DELETE FROM session_reports WHERE rowid IN (
+                SELECT rowid FROM session_reports ORDER BY created_at ASC, rowid ASC LIMIT ?)''',(excess,))
     return {'ok':True}
 
 
@@ -83,10 +102,12 @@ def series(values):
 def frames_for(scenario, seed, session, minute=None):
     rain, depth, ps = validate(scenario, seed, minute or 0)
     n = rain.shape[1] if minute is None else minute+1
-    with database() as db:
-        rows = db.execute('''SELECT zone,minute,device,flooded FROM session_reports
-            WHERE session=? AND scenario=? AND seed=? AND minute<? ORDER BY minute''',
-            (session,scenario,seed,n)).fetchall()
+    rows = []
+    if reports_enabled():
+        with database() as db:
+            rows = db.execute('''SELECT zone,minute,device,flooded FROM session_reports
+                WHERE session=? AND scenario=? AND seed=? AND minute<? ORDER BY minute''',
+                (session,scenario,seed,n)).fetchall()
     frames = [dict(minute=t,rain=v,zones=[]) for t,v in enumerate(series(rain[0,:n]))]
     for z,(name,x,y) in enumerate(c.ZONES):
         r,w,p = rain[z,:n],depth[z,:n],ps[z]
@@ -163,9 +184,36 @@ def routes(data=Depends(snapshot)):
     return choose(data['zones'])
 
 
+@app.get('/api/health')
+def health():
+    data='ok' if (len(src.points),len(src.events),len(src.history))==(6,5,44) else 'error'
+    try:
+        src.hanoi_rows('diem_ngap')
+    except (OSError, ValueError):
+        data='error'
+    cache=weather_mod.cache_status()
+    enabled=reports_enabled()
+    readable=None
+    try:
+        if c.DB.exists():
+            with closing(sqlite3.connect(f'{c.DB.as_uri()}?mode=ro', uri=True, timeout=0.5)) as db:
+                db.execute('SELECT 1 FROM sqlite_master LIMIT 1').fetchone()
+            readable=True
+    except (OSError, sqlite3.Error):
+        readable=False
+    status='ok'
+    if not cache['present'] or cache['stale'] or (enabled and readable is False):
+        status='degraded'
+    if data=='error':
+        status='error'
+    return JSONResponse(dict(status=status,data=data,weatherCache=cache,
+                             reports=dict(enabled=enabled,dbReadable=readable)),
+                        status_code=503 if status=='error' else 200)
+
+
 @app.get('/api/settings')
 def settings():
-    return dict(storyScenario=c.STORY_SCENARIO,storySeed=c.STORY_SEED,stepSeconds=c.STEP_SECONDS,
+    return dict(reportsEnabled=reports_enabled(),storyScenario=c.STORY_SCENARIO,storySeed=c.STORY_SEED,stepSeconds=c.STEP_SECONDS,
                 flood=c.FLOOD, horizon=c.H, scenarios=c.SCENARIOS,seed=c.DEMO_SEED,minute=c.DEMO_MINUTE,maxSeed=c.MAX_SEED,
                 levels=c.LEVELS,points=c.POINTS,penalty=c.PENALTY, events=src.events,locations=src.points,records=src.records,destinations=[d['name'] for d in c.DESTINATIONS])
 

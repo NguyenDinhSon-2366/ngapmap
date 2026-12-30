@@ -8,6 +8,7 @@ const icons={
  target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v4M12 18v4M2 12h4M18 12h4M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  drop:'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z',
  wave:'M2 9q3-3 6 0t7 0 7 0M2 15q3-3 6 0t7 0 7 0',
+ info:'M12 16v-4M12 8h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
  check:'M20 6L9 17l-5-5',play:'M7 4v16l13-8z',pause:'M6 4h4v16H6zM14 4h4v16h-4z'
 }
 function icon(type){
@@ -20,29 +21,49 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.
 function el(tag,cls='',text=''){
  const node=document.createElement(tag);node.className=cls;node.textContent=text;return node
 }
-let resultError='',cfg,results=[],replay,data,tab=sessionStorage.tab||'map',selected=null
-let request=0,controller,playing=false,speed=1,clock=0,previous=0,story=null,report=null
+let resultError='',resultsLoaded=false,cfg,results=[],replay=null,data=null
+let tab=readStorage('sessionStorage','tab')||'map',selected=null
+let request=0,controller=null,playing=false,speed=1,clock=0,previous=0,story=null,report=null
 const mobile=matchMedia('(max-width:920px)')
-const uid=()=>crypto.randomUUID().replaceAll('-','')
-const session=sessionStorage.session ||= uid()
-const device=localStorage.device ||= uid()
-let live=false
+const uid=randomHex
+const session=(()=>{
+ const s=readStorage('sessionStorage','session')
+ if(s)return s
+ const next=uid();writeStorage('sessionStorage','session',next);return next
+})()
+const device=(()=>{
+ const d=readStorage('localStorage','device')
+ if(d)return d
+ const next=uid();writeStorage('localStorage','device',next);return next
+})()
+let live=readStorage('sessionStorage','live')!=='false'
 $('home').onclick=()=>{
- if(!planner.active&&weatherTarget)selectWeather(null)
+ if(!planner.active){
+  selectedStreet=null
+  if(streetPin){streetPin.remove();streetPin=null}
+  if(weatherTarget)selectWeather(null)
+  else if(live&&tab==='map')weather()
+ }
  center()
 }
 $('plus').onclick=()=>map.zoomIn(.5)
 $('minus').onclick=()=>map.zoomOut(.5)
 function initMap(){
- center();background()
- $('map').prepend(el('canvas'));$('map').firstChild.id='roads';$('roads').setAttribute('aria-hidden','true')
- data.zones.forEach((z,i)=>{
+ if(markers.length)return
+ center()
+ if(!$('roads')){
+  const cvs=el('canvas')
+  cvs.id='roads'
+  cvs.setAttribute('aria-hidden','true')
+  $('map').prepend(cvs)
+ }
+ cfg.locations.forEach((p,i)=>{
   const body=el('div'),label=el('div','pin',shortNames[i]+' '),value=el('b')
   label.append(value);body.append(el('span','dot',(i+1)+' '),label)
-  const marker=L.marker(pos([z.x,z.y]),{icon:L.divIcon({html:body,className:'',iconSize:[44,44]}),title:z.name})
+  const marker=L.marker([+p.vi_do,+p.kinh_do],{icon:L.divIcon({html:body,className:'zone-pin',iconSize:[44,44]}),title:p.ten})
   marker.addTo(map).on('click',()=>sources(i))
   const target=marker.getElement()
-  target.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sources(i)}}
+  if(target)target.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sources(i)}}
   markers.push({body,value,target,marker})
  })
  cfg.records.forEach((p,i)=>{
@@ -50,20 +71,27 @@ function initMap(){
   const marker=L.marker([+p.vi_do,+p.kinh_do],{icon:L.divIcon({html:el('i'),className:'record '+p.loai,iconSize:[44,44]}),zIndexOffset:-1000,
    title:p.ten+' · '+(flooded?'Từng ngập':'Từng được cảnh báo')+' · Chưa có điểm theo dõi'})
   marker.addTo(map).on('click',()=>sources(cfg.locations.length+i))
-  marker.getElement().onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sources(cfg.locations.length+i)}}
+  const target=marker.getElement()
+  if(target)target.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sources(cfg.locations.length+i)}}
  })
  spread()
+ if(!navigator.onLine&&map.getBounds().intersects(L.latLngBounds(bounds)))ensureBackground()
 }
 function drawMap(){
+ if(!markers.length)return
+ if(!data){
+  lines.clearLayers();lineKey=''
+  return
+ }
  data.zones.forEach((z,i)=>{
   const {body,value,target}=markers[i]
   const wet=z.state==='Đang ngập'
   body.className=live?'l-1':wet?'wet':'l'+z.risk
   value.textContent=live?'Lịch sử':(wet?'Ngập':cfg.levels[z.risk]??'Chưa rõ')+' · '+fmt(z.depth)+' cm'
-  target.setAttribute('aria-label',body.textContent+' · '+z.name+(i===5?' · Nguồn chưa chắc chắn':''))
+  if(target)target.setAttribute('aria-label',body.textContent+' · '+z.name+(i===5?' · Nguồn chưa chắc chắn':''))
  })
  const active=selected??data.best
- const showRoutes=!live&&!planner.active&&(tab==='routes'||story?.index>=2)
+ const showRoutes=!live&&!planner.active&&(tab==='routes'||(story&&story.index>=2))
  const key=String(showRoutes)+replay.destination+data.best+active+data.routes.map(r=>r.blocked?2:+r.high).join('')
  if(lineKey===key)return
  lines.clearLayers();lineKey=key
@@ -75,14 +103,19 @@ function drawMap(){
   L.polyline(points,{weight:i===active?7:5,color:blocked?'#7d1738':i===data.best?(high?'#b35f00':'#0a76ba'):'#5a6f82',
     dashArray:blocked?'4 7':i===data.best?null:'10 8',interactive:false}).addTo(lines)
  }
- for(const [point,text] of [[replay.paths[0][0],'A'],[replay.paths[0].at(-1),'B']]){
+ for(const [point,text] of [[replay.paths[0][0],'A'],[lastItem(replay.paths[0]),'B']]){
   L.marker(pos(point),{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:el('b','end',text),iconSize:[30,30]})}).addTo(lines)
  }
+}
+function syncHandleControls(){
+ const target=planner.active?'planner':(live&&tab==='map')?'weather':'details'
+ $('handle').setAttribute('aria-controls',target)
 }
 function expand(on){
  $('panel').classList.toggle('open',on)
  $('handle').setAttribute('aria-expanded',on)
  $('handle').setAttribute('aria-label',on?'Thu gọn bảng thông tin':'Mở bảng thông tin')
+ syncHandleControls()
  $('panel').scrollTop=0
 }
 let startY,dragged
@@ -92,14 +125,14 @@ $('handle').onpointerup=e=>{
 }
 $('handle').onclick=e=>{if(!dragged||!e.detail)expand(!$('panel').classList.contains('open'));dragged=false}
 function select(i){
- if(story)return
+ if(story||!data)return
  selected=i
  if(tab==='map'){
   map.panTo(pos([data.zones[i].x,data.zones[i].y]),{animate:false})
   expand(true)
  }else if(mobile.matches)expand(false)
  render()
- if(tab==='map')$('cards').children[i].scrollIntoView({block:'nearest'})
+ if(tab==='map'&&$('cards').children[i])$('cards').children[i].scrollIntoView({block:'nearest'})
 }
 function message(key,text,retry){
  $('msg-'+key)?.remove()
@@ -121,7 +154,7 @@ function failure(e){
 }
 let lastSend=0
 async function send(i,flooded,retry=false){
- if(report?.busy||story||!replay||controller)return
+ if(!cfg?.reportsEnabled||report?.busy||story||!replay||controller)return
  if(!retry){
   if(Date.now()-lastSend<650)return
   lastSend=Date.now()
@@ -137,24 +170,33 @@ async function send(i,flooded,retry=false){
   await get('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(current.payload)})
   if(report!==current)return
   report=null
-  message('saved','Đã ghi nhận tại '+data.zones[i].name+' · phút '+current.payload.minute)
+  message('saved','Đã lưu phiếu thử trong phiên tại '+data.zones[i].name+' · phút '+current.payload.minute)
   await load(replay.scenario,replay.seed,data.minute)
  }catch(e){
   if(report!==current)return
   current.busy=false;$('play').disabled=false;render()
-  message('report','Chưa gửi được. '+failure(e),()=>send(i,flooded,true))
+  const err=e&&e.message==='403'?'Chức năng gửi phiếu thử đang tắt trên máy chủ.':failure(e)
+  message('report','Chưa gửi được. '+err,e&&e.message==='403'?undefined:()=>send(i,flooded,true))
  }
 }
 function buildCards(){
  $('cards').replaceChildren()
+ if(!data)return
  for(const [i,z] of (tab==='map'?data.zones:data.routes).entries()){
   if(tab==='map'){
    const card=$('zone').content.firstElementChild.cloneNode(true)
    card.querySelector('h2').textContent=(i+1)+'. '+z.name
-   card.querySelectorAll('button').forEach((b,k)=>{
-    b.id='vote'+i+(!k);b.setAttribute('aria-label',b.textContent+' tại '+z.name)
-    b.prepend(icon(k?'check':'wave'));b.onclick=()=>send(i,!k)
-   })
+   const actions=card.querySelector('.actions')
+   if(!cfg.reportsEnabled){
+    actions.hidden=true
+   }else{
+    actions.querySelectorAll('button').forEach((b,k)=>{
+     b.id='vote'+i+(!k)
+     b.textContent=k?'Đã rút (thử)':'Báo ngập (thử)'
+     b.setAttribute('aria-label',b.textContent+' tại '+z.name)
+     b.prepend(icon(k?'check':'wave'));b.onclick=()=>send(i,!k)
+    })
+   }
    const more=el('button','history',i===5?'Nguồn chưa chắc chắn':'Lịch sử và nguồn')
    more.onclick=()=>sources(i);card.querySelector('.reading').append(more)
    $('cards').append(card)
@@ -178,13 +220,13 @@ function renderZone(card,z,i){
  node('.badge').hidden=wet
  node('.badge').textContent=z.risk<0?'Chưa rõ':'Nguy cơ '+cfg.levels[z.risk].toLowerCase()
  node('.trend').textContent=z.trend+' · '+(z.minute==null?'Chưa có số đo':'Cập nhật phút '+z.minute)
- node('.quality').textContent=[z.data!=='Bình thường'?z.data:'',z.low?'Tin cậy thấp':'',z.votes===1?'1 phản ánh · 1/2 thiết bị xác nhận':z.votes?z.votes+' phản ánh':''].filter(Boolean).join(' · ')
+ node('.quality').textContent=[z.data!=='Bình thường'?z.data:'',z.low?'Tin cậy thấp':'',z.votes===1?'1 phiếu thử · 1/2 thiết bị':z.votes?z.votes+' phiếu thử':''].filter(Boolean).join(' · ')
  const scale=Math.max(cfg.flood*2,Math.ceil(z.depth/10)*10)
  node('.liquid').classList.toggle('above',z.depth>=cfg.flood)
  node('.liquid').style.height=(z.depth??0)/scale*100+'%'
  node('.gauge').style.setProperty('--limit',cfg.flood/scale*100+'%')
  node('.gauge span').textContent=cfg.flood
- card.querySelectorAll('button').forEach((b,k)=>{
+ card.querySelectorAll('.actions button').forEach((b,k)=>{
   b.disabled=!!report?.busy
   b.classList.toggle('pending',report?.payload.zone===i&&report.payload.flooded===!k)
  })
@@ -202,6 +244,7 @@ function renderRoute(card,r,i){
  card.querySelector('p').textContent=[...r.reasons,...cfg.records.filter(p=>alt&&p.loai==='ngap'&&p.ten===routePlace(r)).map(p=>p.ghi_chu)].join(' · ')
 }
 function panel(){
+ if(!data)return
  const route=tab==='routes',best=data.routes[data.best]
  const blocked=data.routes.filter(r=>r.blocked)
  const alt=data.routes.find(isUnmonitored)
@@ -213,9 +256,9 @@ function panel(){
  const high=data.zones.filter(z=>z.risk===2)
  const danger=wet.length?wet:high
  const summary=danger.length>1?danger.length+' vùng':shortNames[data.zones.indexOf(danger[0])]
- $('title').textContent=route?(caution?avoid:best?'Đề xuất: '+best.name:blocked.length?'Tránh '+blockedNames:'Chưa đủ căn cứ để đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập'
- $('subtitle').textContent=route?(caution?'Nguy cơ ngập cao trong 15 phút tới.'+other:best?mins(best.minutes)+' đi · Chi phí thấp nhất khi khởi hành ngay':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có điểm theo dõi).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
-  wet.length?'Nước chưa rút · Theo dõi 15 phút tới':high.length?'Nguy cơ cao trong 15 phút tới':data.zones.some(z=>z.risk<0)?'Thiếu dữ liệu dự báo 15 phút tới':'Chưa có cảnh báo cao trong 15 phút tới'
+ $('title').textContent=route?(caution?avoid:best?'Đề xuất: '+best.name:blocked.length?'Tránh '+blockedNames:'Chưa đủ căn cứ để đề xuất'):wet.length?summary+' đang ngập':high.length?summary+' có thể ngập':'Theo dõi ngập mô phỏng'
+ $('subtitle').textContent=route?(caution?'Tuyến mẫu · Mô phỏng · phút '+data.minute+' · Nguy cơ cao trong 15 phút tới.'+other:best?'Tuyến mẫu · Mô phỏng · phút '+data.minute+' · '+mins(best.minutes)+' đi':blocked.length?(alt?'Tuyến thay thế: '+alt.name+' (chưa có điểm theo dõi).':'Chưa đủ căn cứ để đề xuất.'):'Kiểm tra lại tình trạng từng vùng trước khi đi.'):
+  wet.length?'Mô phỏng phút '+data.minute+' · Nước chưa rút':high.length?'Mô phỏng phút '+data.minute+' · Nguy cơ cao 15 phút tới':data.zones.some(z=>z.risk<0)?'Thiếu dữ liệu dự báo 15 phút tới':'Mô phỏng phút '+data.minute+' · Chưa có cảnh báo cao'
  $('suggest').hidden=route
  $('suggest').querySelector('span').textContent=caution?avoid+' · Nguy cơ cao':best?'Đề xuất: '+best.name+' · '+mins(best.minutes):blocked.length?'Tránh '+blockedNames+(alt?' · Xem tuyến thay thế':' · Xem tuyến'):'Chưa đủ căn cứ để đề xuất · Xem tuyến'
  if(!$('cards').childElementCount)buildCards()
@@ -231,12 +274,13 @@ function panel(){
   })
   if(cards.contains(focus)&&document.activeElement!==focus)focus.focus({preventScroll:true})
  }else Array.from(cards.children).forEach((card,i)=>renderZone(card,data.zones[i],i))
- $('note').textContent=route?'Điểm giả định thấp / vừa / cao: '+cfg.points.map(fmt).join(' / ')+'. Chi phí = phút đi + '+cfg.penalty+' × tổng điểm theo vùng.':'Vạch '+cfg.flood+' cm là ngưỡng ngập. Mỗi thiết bị chỉ tính phản ánh mới nhất.'
+ $('note').textContent=route?'Điểm giả định thấp / vừa / cao: '+cfg.points.map(fmt).join(' / ')+'. Chi phí = phút đi + '+cfg.penalty+' × tổng điểm theo vùng.':'Vạch '+cfg.flood+' cm là ngưỡng ngập mô phỏng.'+(cfg.reportsEnabled?' Phiếu thử chỉ lưu trong phiên.':' Gửi phiếu thử đang tắt trên bản công khai.')
 }
 
 let rainbarOf
-const rainPath=rain=>{const peak=Math.max(...replay.rain,.1);return rain.map((r,i)=>r?'M'+i+' 1h.75v'+-r/peak+'h-.75z':'').join('')}
+const rainPath=rain=>{const peak=Math.max(...rain,.1);return rain.map((r,i)=>r?'M'+i+' 1h.75v'+-r/peak+'h-.75z':'').join('')}
 function timeline(){
+ if(!replay||!data)return
  const [ahead,past]=$('rainbar').children
  if(rainbarOf!==replay){
   rainbarOf=replay
@@ -258,7 +302,10 @@ function timeline(){
  }
 }
 function render(){
- if(!replay)return
+ if(!replay){
+  drawMap()
+  return
+ }
  data=replay.frames[Math.min(Math.floor(clock),replay.end)]
  timeline()
  if(tab==='sim'){
@@ -269,66 +316,131 @@ function render(){
  }
 }
 function syncMode(){
- const event=cfg.events[replay.scenario-11]
- if(!story)sessionStorage.live=live
+ const event=replay&&cfg?cfg.events[replay.scenario-11]:null
+ if(!story)writeStorage('sessionStorage','live',String(live))
  document.body.classList.toggle('live',live)
  document.body.classList.toggle('historic',!!event&&!live)
+ $('modebar').hidden=live
+ document.querySelector('footer').hidden=live||!!story
  $('mode').value=live?'current':event?'history':'simulation'
- $('event').hidden=!event||live
- $('event').value=event?replay.scenario:11
- $('scenario').value=event?1:replay.scenario
- $('scenario').closest('label').hidden=!!event
- $('destination').value=replay.destination
- $('weather').hidden=!live
- $('modeText').textContent=live?'Open-Meteo · Tham khảo cấp khu vực':event?'Phân bố theo phút và độ sâu là mô phỏng':'Sáu kịch bản giả định · Không phải số đo'
+ $('event').hidden=!event||live||!replay
+ if(event)$('event').value=replay.scenario
+ if($('scenario').closest('label'))$('scenario').closest('label').hidden=false
+ if(replay){
+  $('scenario').value=event?1:replay.scenario
+  $('destination').value=replay.destination
+ }
+ $('weather').hidden=!(live&&tab==='map')
+ $('modeText').textContent=live?'':event?'Học thuật · Độ sâu là mô phỏng':'Học thuật · 6 kịch bản giả định'
  $('fact').replaceChildren()
- if(event){
+ if(event&&!live){
   $('fact').append(el('strong','',event.tram+' · '+event.luong_mua_mm+' mm'),el('p','',event.tu_luc.slice(11)+'–'+event.den_luc.slice(11)+' · '+event.minutes+' phút'),
    link(event.url,'Thực tế ghi nhận'),el('p','',event.thuc_te_ghi_nhan))
   if(event.tu_luc.startsWith('2025-09-30'))$('fact').append(el('p','warn-note','Lưu ý: tổng mưa giữa các nguồn không thống nhất, mô hình chưa được kiểm chứng với mưa cực lớn, không dùng con số này làm độ sâu thực tế.'))
  }
 }
+function goLive(){
+ play(false)
+ live=true
+ writeStorage('sessionStorage','live','true')
+ writeStorage('sessionStorage','routeMode','city')
+ $('routeMode').value='city'
+ syncMode()
+ view('map')
+ weather()
+}
+function ensureAcademicLoaded(){
+ if(!replay&&!controller){
+  const scenario=+(readStorage('sessionStorage','scenario')??11)
+  const rawSeed=readStorage('sessionStorage','seed')
+  const seed=rawSeed==null?30:+rawSeed
+  const minute=rawSeed==null?cfg.minute:0
+  load(scenario,seed,minute)
+ }
+ if(!resultsLoaded)loadResults()
+}
 $('mode').onchange=()=>{
  play(false)
- live=$('mode').value==='current'
- if(live){syncMode();view('map');weather();return}
+ if($('mode').value==='current'){goLive();return}
+ live=false
  const historic=$('mode').value==='history'
  expand(false)
+ syncMode()
  if(!historic)view('sim')
  load(historic?11:+$('scenario').value,historic?30:cfg.seed)
 }
-$('destination').onchange=()=>load(replay.scenario,replay.seed,data.minute)
-$('event').onchange=()=>load(+$('event').value,replay.seed)
+$('backLive').onclick=goLive
+$('simBackLive').onclick=goLive
+$('openReplayMap').onclick=()=>{
+ live=false;syncMode()
+ $('routeMode').value='city'
+ view('map')
+ ensureAcademicLoaded()
+}
+$('openSampleRoutes').onclick=()=>{
+ live=false
+ $('routeMode').value='sample'
+ writeStorage('sessionStorage','routeMode','sample')
+ syncMode()
+ view('routes')
+ ensureAcademicLoaded()
+}
+$('openAcademicDemo').onclick=()=>startDemo()
+$('destination').onchange=()=>{if(replay)load(replay.scenario,replay.seed,data.minute)}
+$('event').onchange=()=>{if(replay)load(+$('event').value,replay.seed)}
 function view(name){
- if(live&&name!=='map'){live=false;syncMode()}
+ if(name==='sim'&&live){
+  live=false
+ }
  tab=name;selected=null;expand(false)
- $('trip').hidden=tab!=='routes'
+ if(live&&name==='routes')$('routeMode').value='city'
+ const isCityRoute=name==='routes'&&(live||$('routeMode').value==='city')
+ $('trip').hidden=live||name!=='routes'||isCityRoute
  document.querySelectorAll('nav button').forEach(b=>{
   if(b.dataset.tab===tab)b.setAttribute('aria-current','page')
   else b.removeAttribute('aria-current')
  })
- if(!story)sessionStorage.tab=tab
+ if(!story){
+  writeStorage('sessionStorage','tab',tab)
+  writeStorage('sessionStorage','routeMode',$('routeMode').value)
+ }
  $('geo').hidden=tab==='sim';$('sim').hidden=tab!=='sim'
  $('cards').replaceChildren()
  $('geo').classList.toggle('routing',tab==='routes')
+ $('summary').hidden=live||tab==='sim'||isCityRoute||!!story
+ $('details').hidden=live||tab==='sim'||isCityRoute||!!story
  planner.sync(tab==='routes'&&!story)
- if(tab!=='sim'){map.invalidateSize({animate:false});center()}
+ syncMode()
+ syncHandleControls()
+ if(tab==='sim'){
+  ensureAcademicLoaded()
+ }else{
+  map.invalidateSize({animate:false})
+  center()
+  updateAreaButton()
+  if(live&&tab==='map'&&!$('weather').childElementCount)weather()
+ }
  render()
 }
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
  if(story)exitStory(false)
+ if(b.dataset.tab!=='sim'&&!live){
+  play(false)
+  live=true
+  $('routeMode').value='city'
+ }
  view(b.dataset.tab)
 }
-$('suggest').onclick=()=>view('routes')
+$('suggest').onclick=()=>{$('routeMode').value='sample';writeStorage('sessionStorage','routeMode','sample');view('routes')}
 let raf
 function animate(now){
  if(!playing)return
- // Mốc khung hình đầu có thể sớm hơn thao tác nhấn Phát trong cùng khung. 
+ // Mốc khung hình đầu có thể sớm hơn thao tác nhấn Phát trong cùng khung.
  const dt=Math.max(0,now-previous)/1000;previous=Math.max(now,previous)
  if(story){
   story.elapsed+=dt
   if(story.elapsed>=cfg.stepSeconds)advance()
- }else{
+ }else if(replay){
   clock=Math.min(replay.end,clock+dt*speed/60)
   if(Math.floor(clock)!==data.minute)render()
   if(clock>=replay.end)play(false)
@@ -388,30 +500,50 @@ function advance(){
 }
 function exitStory(restore=true){
  play(false)
- const saved=story;story=null
+ const saved=story
+ if(!saved)return
+ story=null
  document.body.classList.remove('story')
  $('narrative').hidden=true;$('demo').disabled=false
- replay=saved.replay;clock=saved.clock;$('minute').max=replay.end
- live=saved.live;syncMode();$('seed').value=replay.seed
+ replay=saved.replay||null
+ data=replay?replay.frames[Math.min(Math.floor(saved.clock||0),replay.end)]:null
+ clock=saved.clock||0
+ live=saved.live
+ $('routeMode').value=saved.routeMode||(live?'city':'sample')
+ if(replay){
+  $('minute').max=replay.end
+  $('seed').value=replay.seed
+ }else{
+  rainbarOf=null
+  $('play').disabled=true
+ }
+ syncMode()
  $('demo').focus()
- if(restore)view(saved.tab)
+ if(restore)view(saved.tab||'map')
+ else view(tab)
+ if(live&&tab==='map'&&!$('weather').childElementCount)weather()
 }
 $('pause').onclick=()=>{
- if(!playing&&story.elapsed>=cfg.stepSeconds)step(0)
+ if(!playing&&story&&story.elapsed>=cfg.stepSeconds)step(0)
  play(!playing)
 }
 $('next').onclick=()=>story.index===5?exitStory():advance()
 $('exit').onclick=()=>exitStory()
-document.onkeydown=e=>{if(e.key==='Escape'){if(story)exitStory();else expand(false)}}
-$('demo').onclick=()=>{if(cfg&&replay&&!story)load(cfg.storyScenario,cfg.storySeed,0,true)}
+document.onkeydown=e=>{if(e.key==='Escape'){if(story)exitStory();else{hideStreetList();expand(false)}}}
+function startDemo(){
+ if(cfg&&!story)load(cfg.storyScenario,cfg.storySeed,0,true)
+}
+$('demo').onclick=startDemo
+$('simRetry').onclick=()=>ensureAcademicLoaded()
 async function load(scenario,seed,minute=0,demo=false){
  const id=++request
  play(false)
- controller?.abort()
+ if(controller)controller.abort()
  controller=new AbortController()
  $('play').disabled=true
+ $('simStatus').hidden=true
  const retry=()=>load(scenario,seed,minute,demo)
- message('load','Đang tải trận mưa…')
+ message('load','Đang tải trận mưa mô phỏng…')
  message('report');report=null
  $('geo').setAttribute('aria-busy','true')
  $('sim').setAttribute('aria-busy','true')
@@ -429,18 +561,23 @@ async function load(scenario,seed,minute=0,demo=false){
   ]
   next.rain=frames.map(f=>f.rain)
   next.depth=frames[0].zones.map((_,i)=>frames.map(f=>f.zones[i].depth))
-  if(demo){story={replay,clock,tab,live};live=false}
+  if(demo){story={replay,clock,tab,live,routeMode:$('routeMode').value};live=false}
   replay=next;clock=Math.min(next.end,minute);data=frames[clock]
   syncMode()
   $('minute').max=next.end
-  if(!markers.length){initMap();$('focus').replaceChildren(...shortNames.map((n,i)=>new Option(n,i)));$('focus').value=next.focus}
+  if(!markers.length)initMap()
+  if(!$('focus').childElementCount){
+   $('focus').replaceChildren(...shortNames.map((n,i)=>new Option(n,i)))
+   $('focus').value=next.focus
+  }
   if(demo){
    $('demo').disabled=true
    document.body.classList.add('story')
    $('narrative').hidden=false
    view('map');step(0);play(true);$('pause').focus()
   }else{
-   sessionStorage.scenario=scenario;sessionStorage.seed=seed
+   writeStorage('sessionStorage','scenario',String(scenario))
+   writeStorage('sessionStorage','seed',String(seed))
    $('seed').value=seed
    if(minute===0)selected=null
    render()
@@ -449,7 +586,10 @@ async function load(scenario,seed,minute=0,demo=false){
  }catch(e){
   if(id===request){
    if(replay){syncMode();$('seed').value=replay.seed}
-   message('load',failure(e),retry)
+   const msg='Chưa tải được dữ liệu mô phỏng. '+failure(e)
+   message('load',msg,retry)
+   $('simStatus').firstChild.textContent=msg+' '
+   $('simStatus').hidden=false
   }
  }finally{
   if(id===request){controller=null;$('play').disabled=!replay;$('geo').setAttribute('aria-busy','false');$('sim').setAttribute('aria-busy','false')}
@@ -461,37 +601,59 @@ $('scenario').onchange=()=>{
  else if(replay)$('scenario').value=replay.scenario
 }
 $('seedform').onsubmit=e=>{
- e.preventDefault();load(replay.scenario,+$('seed').value)
+ e.preventDefault();if(replay)load(replay.scenario,+$('seed').value);else ensureAcademicLoaded()
 }
 async function loadResults(){
  try{
-  results=await get('/api/results');resultError=''
+  results=await get('/api/results');resultError='';resultsLoaded=true
   if(tab==='sim'&&replay)render()
- }catch(e){resultError=failure(e);$('resultinfo').textContent=resultError;$('reloadResults').hidden=false}
+ }catch(e){
+  resultError=failure(e)
+  $('resultinfo').textContent=resultError
+  $('reloadResults').hidden=false
+ }
 }
 $('reloadResults').onclick=loadResults
-window.onoffline=()=>message('offline','Mất mạng. Có thể tiếp tục xem trận đã tải.',()=>navigator.onLine?message('offline'):window.onoffline())
+window.onoffline=()=>{
+ if(map.getBounds().intersects(L.latLngBounds(bounds)))ensureBackground()
+ const msg=live?(features?'Mất mạng. Đang giữ nền Bách Khoa đã tải. Không coi mất bản đồ là không ngập.':'Mất mạng. Chưa tải được nền bản đồ. Không coi mất bản đồ là không ngập.'):
+  (replay?'Mất mạng. Có thể tiếp tục xem trận đã tải trong Học thuật.':'Mất mạng. Chưa tải được dữ liệu mô phỏng.')
+ message('offline',msg,()=>navigator.onLine?message('offline'):window.onoffline())
+}
 window.ononline=()=>message('offline')
 async function start(){
  try{
+  const forceDemo=new URLSearchParams(location.search).get('demo')==='1'
   cfg=await get('/api/settings')
   $('scenario').replaceChildren(...Object.entries(cfg.scenarios).map(([v,name])=>new Option(name,v)))
   $('seed').max=cfg.maxSeed
+  $('seed').value=readStorage('sessionStorage','seed')??30
   $('event').replaceChildren(...cfg.events.map((r,i)=>new Option(r.tu_luc.slice(0,10).split('-').reverse().join('/')+' · '+r.luong_mua_mm+' mm',11+i)))
   $('destination').replaceChildren(...cfg.destinations.map((d,i)=>new Option(d,i)))
-  const scenario=+(sessionStorage.scenario??11),seed=+(sessionStorage.seed??30)
-  live=sessionStorage.live==='true'&&tab==='map'
-  if(live)weather()
-  $('seed').value=seed
+  $('focus').replaceChildren(...shortNames.map((n,i)=>new Option(n,i)))
+  $('focus').value=2
+  initMap()
+  if(forceDemo){
+   live=true
+   tab='map'
+   $('routeMode').value='city'
+   view('map')
+   await load(cfg.storyScenario,cfg.storySeed,0,true)
+   return
+  }
+  const savedRouteMode=readStorage('sessionStorage','routeMode')
+  if(savedRouteMode)$('routeMode').value=live?'city':savedRouteMode
   view(tab)
-  loadResults()
-  await load(scenario,seed,sessionStorage.seed==null?cfg.minute:0)
+  if(!live)ensureAcademicLoaded()
  }catch(e){message('load',failure(e),start)}
 }
-window.onresize=()=>{if(data){if(tab==='sim')render();else{map.invalidateSize();center()}}}
+window.onresize=()=>{
+ if(tab==='sim'&&data)render()
+ else{map.invalidateSize({animate:false});center();updateAreaButton()}
+}
 start()
 function surface(id){
- const node=$(id),ratio=window.devicePixelRatio
+ const node=$(id),ratio=window.devicePixelRatio||1
  const width=node.clientWidth,height=node.clientHeight
  node.width=width*ratio;node.height=height*ratio
  const ctx=node.getContext('2d');ctx.scale(ratio,ratio)
@@ -507,12 +669,13 @@ function canvas(id,max,step=max/4){
  return {ctx,y,width,height}
 }
 function hydro(){
+ if(!replay||!data)return
  const {ctx,width,height}=surface('hydro'),bold='600 12px Be Vietnam Pro, sans-serif',plain=ctx.font
  const left=30,right=width-118,now=data.minute,focus=+$('focus').value
  const x=i=>left+(right-left)*i/replay.end
  const rainTop=20,rainHeight=height*.22,top=rainTop+rainHeight+34,base=height-22
  const rainPeak=Math.max(...replay.rain,.1),peak=Math.max(cfg.flood+5,...replay.depth.flat())
- const step=5*Math.ceil(peak/20),max=step*Math.ceil(peak/step),y=v=>base-(base-top)*v/max
+ const stepVal=5*Math.ceil(peak/20),max=stepVal*Math.ceil(peak/stepVal),y=v=>base-(base-top)*v/max
  const line=(x1,y1,x2,y2,color,size=1,dash=[])=>{
   ctx.strokeStyle=color;ctx.lineWidth=size;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([])
  }
@@ -520,7 +683,7 @@ function hydro(){
  ctx.fillText('Độ sâu, cm',left,top-12)
  replay.rain.forEach((r,i)=>{ctx.fillStyle=i<=now?'#0a76ba':'#cfe0ec';ctx.fillRect(x(i),rainTop,Math.max(1,(x(1)-left)*.75),r/rainPeak*rainHeight)})
  ctx.fillStyle='#4b6072'
- for(let n=0;n<=max;n+=step){line(left,y(n),right,y(n),'#dbe4eb');ctx.fillText(n,left-8-ctx.measureText(n).width,y(n)+4)}
+ for(let n=0;n<=max;n+=stepVal){line(left,y(n),right,y(n),'#dbe4eb');ctx.fillText(n,left-8-ctx.measureText(n).width,y(n)+4)}
  line(left,y(cfg.flood),right,y(cfg.flood),'#7d1738',1.5,[6,4])
  const ticks=width<500?2:5
  for(let i=0;i<=ticks;i++){const m=Math.round(replay.end*i/ticks);ctx.fillText(m+'′',x(m)-(i?10:0),height-4)}
@@ -583,6 +746,7 @@ async function loadStudy(){
 $('study').ontoggle=()=>{if($('study').open)loadStudy()}
 $('studyRetry').onclick=loadStudy
 function charts(){
+ if(!replay||!data)return
  hydro()
  const alarm=replay.marks[1][1],flood=replay.marks[2][1]
  const fallen=replay.rain.slice(0,data.minute+1),depths=data.zones.map(z=>z.depth).filter(d=>d!=null)
@@ -623,5 +787,3 @@ function charts(){
   }
  })
 }
-
-

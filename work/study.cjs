@@ -1,19 +1,24 @@
 const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict')
-
 ;(async()=>{
  const b=await chromium.launch({channel:'chrome'})
  try{
   for(const [width,height] of [[320,568],[375,812],[768,1024],[1440,900]]){
    const p=await b.newPage({viewport:{width,height}})
-   p.setDefaultTimeout(4500)
+   p.setDefaultTimeout(6000)
    await p.route('https://tile.openstreetmap.org/**',r=>r.abort())
    const errors=[]
    p.on('pageerror',e=>errors.push(e.message))
-   p.on('request',r=>assert(['127.0.0.1','tile.openstreetmap.org'].includes(new URL(r.url()).hostname)))
-   await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000')
-   await p.waitForSelector('.dot')
+   p.on('request',r=>{
+    const h=new URL(r.url()).hostname
+    if(h==='api.open-meteo.com')return
+    assert(['127.0.0.1','tile.openstreetmap.org'].includes(h),'Unexpected host: '+h)
+   })
+   await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8045')
+   await p.click('[data-tab=sim]')
+   await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
    await p.selectOption('#mode','simulation')
+   await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
    await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')})
    if(width===320)await p.route('**/study.json',r=>r.fulfill({status:503}),{times:1})
    await p.click('#study summary')
@@ -30,12 +35,11 @@ const assert=require('node:assert/strict')
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    }
    await check(1)
-   await p.locator('#sim').evaluate(n=>n.scrollTop=n.scrollHeight)
-   await p.screenshot({path:'docs/screenshots/'+width+'-study.png'})
    const issues=await p.evaluate(async()=>(await axe.run()).violations.map(v=>v.id))
    assert.deepEqual(issues,[])
    await p.selectOption('#scenario','6')
    await p.waitForSelector('#geo[aria-busy=false]',{state:'attached'})
+   await p.waitForFunction(()=>document.querySelector('#resultinfo')?.textContent.includes('Kịch bản 6'))
    await check(6)
    assert.deepEqual(errors,[])
    console.log(width,'B2/RQ3, offline resources, switch, axe OK')

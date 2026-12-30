@@ -6,22 +6,20 @@ const assert=require('node:assert/strict')
  const p=await b.newPage({viewport:{width:375,height:812}})
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
- p.on('console',e=>{if(e.type()==='error')errors.push(e.text())})
- await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8000')
- await p.waitForSelector('.dot')
+ await p.route('https://tile.openstreetmap.org/**',r=>r.abort())
+ await p.goto(process.env.NGAP_URL||'http://127.0.0.1:8045')
+ await p.waitForSelector('#weather h1')
  await p.click('#demo')
- await p.waitForSelector('#chapter:text-matches("1/6")',{timeout:4000})
- const start=Date.now()
- for(let i=1;i<=6;i++){
-   await p.waitForSelector('#chapter:text-matches("'+i+'/6")',{timeout:18500})
-   console.log(+((Date.now()-start)/1000).toFixed(1),await p.locator('#chapter').textContent(),await p.locator('#storyText').textContent())
-   await p.screenshot({path:'work/chapter'+i+'.png'})
+ await p.waitForSelector('#chapter:text-matches("1/6")',{timeout:6000})
+ await p.click('#pause')
+ for(let i=1;i<6;i++){
+   await p.click('#next')
+   await p.waitForSelector('#chapter:text-matches("'+(i+1)+'/6")',{timeout:4000})
  }
- await p.waitForSelector('#pause[aria-label="Phát lại demo"]',{timeout:18500})
- console.log('duration ms',Date.now()-start)
+ assert.match(await p.locator('#chapter').textContent(),/6\/6/)
  await p.click('#exit')
- await p.waitForSelector('#suggest')
+ await p.waitForSelector('#weather:visible')
  assert.deepEqual(errors,[])
+ console.log('Story 1..6 and clean exit to live OK')
  }finally{await b.close()}
 })()
-

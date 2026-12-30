@@ -30,14 +30,27 @@ def parse(data):
                 wind=number(c['wind_speed_10m']),rain=number(c['rain']),quarter=number(m['rain'][j]),
                 totals=[round(sum(rain[i-k:i]),2) for k in (1,3,24)],hours=hours)
 
+def read_cache(at):
+    disk=json.loads(CACHE.read_bytes())
+    age=at-datetime.fromisoformat(disk['updated'])
+    return disk,age,parse(disk['raw'])
+
+def cache_status():
+    at=now()
+    try:
+        _,age,previous=read_cache(at)
+        source_age=at-datetime.fromisoformat(previous['time'])
+        stale=min(age,source_age)<timedelta() or max(age,source_age)>timedelta(hours=2)
+        return dict(present=True,ageSeconds=int(age.total_seconds()),stale=stale)
+    except (ValueError,OSError,IndexError,KeyError,TypeError,OverflowError,RecursionError):
+        return dict(present=False,ageSeconds=None,stale=True)
+
 def weather():
     with lock:
         at=now()
         previous=None
         try:
-            disk=json.loads(CACHE.read_bytes())
-            age=at-datetime.fromisoformat(disk['updated'])
-            previous=parse(disk['raw'])
+            disk,age,previous=read_cache(at)
         except (ValueError,OSError,IndexError,KeyError,TypeError):previous=None
         fallback=False
         if previous is None or not timedelta()<=age<timedelta(minutes=10):
