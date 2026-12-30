@@ -2,26 +2,40 @@
 
 ## Cập nhật sau nâng cấp Mobile-First
 
+### U1–U8, manifest tối giản và sửa lỗi Nhóm A · 31/12/2026
+
+- **Mở bản đồ.** Ứng dụng đặt tâm bản đồ trước khi gọi `/api/settings`, kể cả khi `live=false` hoặc mở `/?demo=1`. Khung Hiện tại không phải chờ cấu hình.
+- **Chọn phố.** Ô `#street` gợi ý khi gõ và ghi `gần <quận/huyện>` cho đường trùng tên. Nhấn `Escape`, chạm hoặc kéo bản đồ sẽ đóng danh sách. Kết quả tìm kiếm trả muộn không mở lại gợi ý. Phản hồi GPS hoặc dữ liệu của phố cũ không ghi đè phố vừa chọn.
+- **Đọc mưa.** Khi quay lại tab ở Bản đồ → Hiện tại, mưa tự làm mới nếu lần cập nhật trước đã quá 15 phút. Dự báo và biểu đồ bỏ các giờ đã qua và ghi đúng số giờ còn lại. `browserWeather()` và `weather.py` cho phép giờ nguồn đi trước tối đa **5 phút** (`SOURCE_SKEW` trên máy chủ).
+- **Tìm tuyến.** Khi đủ hai tọa độ, ứng dụng không chờ `duong.json`. Nhãn A chỉ điểm đi, B chỉ điểm đến. Chú thích tuyến dùng chữ **14 px**. Dùng **⇄ Đảo A–B** để đổi chiều hoặc **Mở Google Maps (xe máy)** để chuyển hai điểm sang Google Maps.
+- **Ghim lịch sử trên tuyến toàn Hà Nội.** Ứng dụng đối chiếu tên đường không phân biệt dấu và hoa thường. Chỉ đường có ghi nhận và có đúng một vị trí trong `static/duong.json` mới có ghim tím gần đúng. Nếu danh mục tải muộn, ứng dụng vẽ lại ghim trên tuyến đang chọn mà không đổi khung nhìn. Với đường nhiều nhánh, thẻ tuyến chỉ hiện cảnh báo bằng chữ và nút xem nguồn để tránh ghim sai nhánh.
+- **Tương thích.** Trang khai báo `static/manifest.json` tối giản và dùng `?v=20261231` cho CSS/JS chính. Trình duyệt cũ có `100vh`, lớp CSS dự phòng cho `:has()` và cách mở hộp thoại khi thiếu `showModal()`.
+
 ### Điều hướng trên màn hình 360–430 px
 
 - Phiên mới mở **Hiện tại** với mưa Open-Meteo và lịch sử báo chí. Không hiện độ sâu (cm), thanh phút hay lời khuyên mô phỏng. Thanh dưới có **Bản đồ | Tìm tuyến | Học thuật**. Từ **Học thuật**, chọn một trong hai tab còn lại sẽ khôi phục **Hiện tại**.
-- Thanh trên gồm **NgậpMap | ⓘ | Demo 90s**. Nút **ⓘ** (44×44 px) mở **Dữ liệu và nguồn**. URL `/?demo=1` ưu tiên demo 90 giây bất kể phiên cũ. [exitStory()](../static/app.js#L501) xử lý được cả trường hợp chưa tải `replay` trước khi vào demo.
-- **Tìm tuyến** mở thẳng **Toàn Hà Nội**. Nút **Tìm tuyến ô tô** ghim cuối bảng, không cần cuộn. Chiều cao tối thiểu là **52 px** trên [desktop](../static/style.css#L222) và [màn hình ≤ 920 px](../static/style.css#L319) (`.cityRouting #findRoute`). [Dưới 380 px](../static/style.css#L329), `.zoom` xếp lưới 2×2 và **Xem mưa vùng này** căn trái để tránh che nút.
+- Thanh trên gồm **NgậpMap | ⓘ | Demo 90s**. Nút **ⓘ** (44×44 px) mở **Dữ liệu và nguồn**. URL `/?demo=1` ưu tiên demo 90 giây bất kể phiên cũ. [exitStory()](../static/app.js#L512) xử lý được cả trường hợp chưa tải `replay` trước khi vào demo.
+- **Tìm tuyến** mở thẳng **Toàn Hà Nội**. Nút **Tìm tuyến ô tô** ghim cuối bảng, không cần cuộn. Chiều cao tối thiểu là **52 px** trên [desktop](../static/style.css#L224) và [màn hình ≤ 920 px](../static/style.css#L327) (`.cityRouting #findRoute`). [Dưới 380 px](../static/style.css#L337), `.zoom` xếp lưới 2×2 và **Xem mưa vùng này** căn trái để tránh che nút.
 
 ### Tra cứu mưa và lịch sử
 
-- Kéo bản đồ không gọi Open-Meteo. Khi tâm bản đồ cách vị trí đang xem mưa **từ 500 m**, nút **Xem mưa vùng này** xuất hiện. Lượng mưa 15 phút và 1 giờ vừa qua kèm nhãn cường độ tham khảo từ dữ liệu Open-Meteo. Dự báo 48 giờ tới ghi riêng theo giờ và ngày.
-- Bản đồ và tìm tuyến dùng chung `static/duong.json`. Tra cứu lịch sử ghép được **Xốm** với **Phố Xốm**. Khi trùng tên, người dùng chọn đúng nơi trong gợi ý. Với các nhánh đã phân biệt được như **Nguyễn Trãi**, ghi nhận của nhánh 1 không gán cho nhánh 2. Thẻ phố giữ **Đến đây** và **Xem nguồn**.
+- Kéo bản đồ không gọi Open-Meteo. Khi tâm bản đồ cách vị trí đang xem mưa **từ 500 m**, nút **Xem mưa vùng này** xuất hiện. Mưa 15 phút và 1 giờ vừa qua hiển thị riêng. Nhãn cường độ tham khảo dùng tổng mưa 1 giờ của Open-Meteo, không nhân lượng mưa 15 phút với 4. Dự báo tối đa 48 giờ ghi riêng theo giờ và ngày.
+- Bản đồ và tìm tuyến dùng chung `static/duong.json`. Tra cứu lịch sử ghép được **Xốm** với **Phố Xốm**. Khi trùng tên, người dùng chọn đúng nơi trong gợi ý. Trên màn hình `360×640`, nút **Đến đây** nằm trong phần nhìn thấy của thẻ phố thu gọn, không cần cuộn. Thẻ vẫn có **Xem nguồn**.
+- Mưa và lịch sử phố tải song song. Khi `/api/history` lỗi, thẻ phố luôn ưu tiên báo lỗi và hiện **Thử lại lịch sử**, kể cả với **Nguyễn Trãi**. Chỉ khi có dữ liệu để phân biệt các nhánh, thẻ mới cho biết ghi nhận thuộc nhánh khác.
 - Bật **Lịch sử** giữ nguyên khung nhìn. Nút **Xem toàn Hà Nội** mở rộng bản đồ theo yêu cầu. Hai kho Hai Bà Trưng và Hà Nội 2025–2026 được thống kê riêng. **Cảnh báo trước** không tính vào số ngày ngập. Không suy ra đường đang ngập, độ sâu hay đường khô từ mưa mô hình hoặc việc thiếu ghi nhận.
 
 ### Hiệu năng, chịu lỗi và quyền riêng tư
 
 - Bản đồ mặc định không chờ `/api/replay` hay `/api/results`. Chỉ tải dữ liệu cần thiết khi vào **Học thuật** hoặc **Demo 90s**. Khi khung nhìn giao vùng Bách Khoa, chỉ tải `static/hanoi.geojson` nếu ô OSM lỗi (`tileerror`) hoặc mất mạng. Khi OSM tải thành công có 0 yêu cầu GeoJSON.
 - Tuyến OSRM hiện ngay khi có kết quả. Lịch sử tải bất đồng bộ. **Thử lại lịch sử** không gọi lại OSRM. Giao diện bỏ qua phản hồi cũ nếu người dùng đã đổi tuyến hoặc gửi yêu cầu mới.
-- Khi tìm tuyến, OSRM nhận tọa độ A/B và Open-Meteo nhận tọa độ điểm đến. Người dùng có thể lưu tối đa 2 tuyến quen trên trình duyệt này bằng `localStorage`. Cả việc lấy đối tượng `localStorage` và `sessionStorage` lẫn đọc, ghi đều nằm trong `try/catch` để xử lý khi trình duyệt chặn lưu trữ.
+- Khi tìm tuyến, OSRM nhận tọa độ A/B và Open-Meteo nhận tọa độ điểm đến. Nếu người dùng chọn lưu, tối đa 2 tuyến quen gồm cả tọa độ A/B được lưu cục bộ trong `localStorage` của trình duyệt này. Cả việc lấy đối tượng `localStorage` và `sessionStorage` lẫn đọc, ghi đều nằm trong `try/catch` để xử lý khi trình duyệt chặn lưu trữ.
 - Để hỗ trợ iOS Safari < 17.4 và WebView cũ, các hàm tương thích thay thế lời gọi trực tiếp `AbortSignal.any`, `AbortSignal.timeout`, `findLastIndex`, `.at()`, `Object.hasOwn`, `crypto.randomUUID` và `replaceAll`.
 
-Quản trị giữ ở **Nấc 0** (Git/CSV và `/api/health`), mặc định tắt phản ánh. [Báo cáo bàn giao](BAN-GIAO.md#cập-nhật-sau-nâng-cấp-mobile-first) ghi chi tiết API và kết quả **69 passed, 1 warning** cùng **13/13 bộ kiểm thử trình duyệt đạt**. Chưa kiểm chứng Render sau nâng cấp, mạng 4G, iOS Safari và Android trên điện thoại thật. Chưa khảo sát người dùng ngoài đường.
+Quản trị giữ ở **Nấc 0** (Git/CSV và `/api/health`), mặc định tắt phản ánh. Khi dữ liệu lõi hợp lệ, lỗi ở một trong 4 CSV phụ chỉ khiến `/api/health` trả `200 degraded`. Xem [quy tắc kiểm tra dữ liệu và xử lý cache thời tiết](BAN-GIAO.md#cập-nhật-sau-nâng-cấp-mobile-first).
+
+**Kiểm chứng Nhóm A.** `pytest -q` đạt **83 passed, 1 warning** (cảnh báo deprecation từ Starlette/AnyIO). **13/13 bộ Playwright đạt**. `mobile_upgrade.cjs` gồm **13 nhóm**. `layout.cjs` ghi nhận 0 lỗi trên 8 viewport từ `320×568` đến `1440×900`. `contrast.cjs` thực hiện **1.291 kiểm tra**, tỷ lệ tương phản thấp nhất `4.869:1`. Chưa đo trên mạng 4G hoặc điện thoại thật. Chưa khảo sát người dùng ngoài đường.
+
+**Trạng thái ngày 31/12/2026.** Bản này sẵn sàng đẩy lên GitHub và triển khai lên Render. Chưa xác minh bản mới trên Render.
 
 ---
 

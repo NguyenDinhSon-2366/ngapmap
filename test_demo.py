@@ -174,6 +174,34 @@ def test_report_retention(tmp_path,monkeypatch):
         assert db.execute('SELECT minute FROM session_reports ORDER BY minute').fetchall()==[(3,),(4,)]
 
 
+def test_report_expiry_on_read(tmp_path,monkeypatch):
+    import app
+    monkeypatch.setenv('NGAPMAP_ENABLE_REPORTS','1')
+    monkeypatch.setattr(c,'DB',tmp_path/'reports.db')
+    monkeypatch.setattr(app.time,'time',lambda: c.REPORT_RETENTION_SECONDS+100)
+    session='a'*32
+    with app.database() as db, db:
+        db.executemany('INSERT INTO session_reports VALUES (?,1,0,0,?,?,1,?)',
+                       [(session,0,'expired',99),(session,1,'boundary',100),(session,2,'legacy',0)])
+    zones=app.frames_for(1,0,session,0)[0]['zones']
+    assert [z['votes'] for z in zones[:3]]==[0,1,1]
+    with app.database() as db:
+        assert db.execute('SELECT COUNT(*) FROM session_reports').fetchone()==(3,)
+
+
+def test_response_headers():
+    from fastapi.testclient import TestClient
+    import app
+    client=TestClient(app.app)
+    for path in ('/api/settings','/static/duong.json','/'):
+        response=client.get(path)
+        assert response.status_code==200
+        assert response.headers['X-Content-Type-Options']=='nosniff'
+        assert response.headers['Referrer-Policy']=='strict-origin-when-cross-origin'
+        if path=='/':
+            assert response.headers['Cache-Control']=='no-cache'
+
+
 def test_gzip():
     from fastapi.testclient import TestClient
     import app

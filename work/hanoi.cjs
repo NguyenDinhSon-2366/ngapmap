@@ -27,7 +27,8 @@ const url=process.env.NGAP_URL||'http://127.0.0.1:8045'
   assert(!/\bcm\b/i.test(await p.locator('body').innerText()))
   await audit('weather')
   // Máy chủ lỗi: trình duyệt tự gọi Open-Meteo; cả hai lỗi thì báo thiếu thời tiết.
-  const hour=k=>new Date(Date.UTC(2026,11,26)+k*36e5).toISOString().slice(0,16),times=Array.from({length:96},(_,k)=>hour(k))
+  const baseHour=Math.floor(Date.now()/36e5)*36e5
+  const hour=k=>new Date(baseHour+7*36e5+(k-30)*36e5).toISOString().slice(0,16),times=Array.from({length:96},(_,k)=>hour(k))
   const body={current:{time:hour(30),temperature_2m:21.5,relative_humidity_2m:80,wind_speed_10m:5,rain:0},
    minutely_15:{time:[hour(30)],rain:[0.4]},hourly:{time:times,rain:times.map((_,k)=>k===30?2:0),precipitation_probability:times.map(()=>10)}}
   await p.route('**/api/weather',r=>r.fulfill({status:503,json:{}}))

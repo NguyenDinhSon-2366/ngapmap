@@ -1,4 +1,8 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from shutil import copyfile
+from threading import Event
 import pytest, httpx
 from datetime import datetime,timedelta
 from fastapi.testclient import TestClient
@@ -33,6 +37,90 @@ def test_weather(monkeypatch,tmp_path,error):
     w.CACHE.unlink()
     assert client.get('/api/weather').status_code==503
 
+@pytest.mark.parametrize('cached',[True,False])
+def test_concurrent_weather(monkeypatch,tmp_path,cached):
+    now=datetime(2026,1,2,12,15)
+    monkeypatch.setattr(w,'now',lambda:now)
+    monkeypatch.setattr(w,'CACHE',tmp_path/'cache')
+    if cached:
+        previous=now-timedelta(minutes=11)
+        w.CACHE.write_text(json.dumps(dict(updated=previous.isoformat(),raw=weather_data(previous))))
+    started,release,waiting=Event(),Event(),Event()
+    read_cache=w.read_cache
+    def read(at):
+        if started.is_set():
+            waiting.set()
+        return read_cache(at)
+    monkeypatch.setattr(w,'read_cache',read)
+    calls=0
+    def api(url,**kw):
+        nonlocal calls
+        calls+=1
+        started.set()
+        assert release.wait(5)
+        if cached and calls==1:
+            raise httpx.TimeoutException('timeout')
+        return httpx.Response(200,json=weather_data(now),request=httpx.Request('GET',url))
+    monkeypatch.setattr(httpx,'get',api)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first=pool.submit(w.weather)
+        try:
+            assert started.wait(2)
+            second=pool.submit(w.weather)
+            if cached:
+                result=second.result(timeout=2)
+                assert result['fallback'] and result['time']==previous.isoformat()
+            else:
+                assert waiting.wait(2)
+        finally:
+            release.set()
+        assert first.result()==second.result()
+    assert calls==1 and w.fetching is False
+    assert not w.weather()['fallback']
+    assert calls==(2 if cached else 1)
+
+@pytest.mark.parametrize('cache_offset,source_offset,old',[(0,5,False),(0,6,True),(0,60,True),(1,0,True)])
+def test_future_weather(monkeypatch,tmp_path,cache_offset,source_offset,old):
+    now=datetime(2026,1,2,12,15)
+    monkeypatch.setattr(w,'now',lambda:now)
+    monkeypatch.setattr(w,'CACHE',tmp_path/'cache')
+    updated=now+timedelta(minutes=cache_offset)
+    raw=weather_data(now+timedelta(minutes=source_offset))
+    w.CACHE.write_text(json.dumps(dict(updated=updated.isoformat(),raw=raw)))
+    def fail(*a,**kw):
+        raise httpx.TimeoutException('timeout')
+    monkeypatch.setattr(httpx,'get',fail)
+    assert w.weather()['old'] is old
+    assert w.cache_status()['stale'] is old
+
+def test_refresh_recent_stale_cache(monkeypatch,tmp_path):
+    now=datetime(2026,1,2,12,15)
+    monkeypatch.setattr(w,'now',lambda:now)
+    monkeypatch.setattr(w,'CACHE',tmp_path/'cache')
+    updated=now-timedelta(minutes=2)
+    raw=weather_data(now+timedelta(minutes=60))
+    w.CACHE.write_text(json.dumps(dict(updated=updated.isoformat(),raw=raw)))
+    def api(url,**kw):
+        return httpx.Response(200,json=weather_data(now),request=httpx.Request('GET',url))
+    monkeypatch.setattr(httpx,'get',api)
+    result=w.weather()
+    assert result['time']==now.isoformat() and not result['old'] and not result['fallback']
+    assert not w.cache_status()['stale']
+
+@pytest.mark.parametrize('method',['write_text','replace'])
+def test_weather_cache_write_error(monkeypatch,tmp_path,method):
+    now=datetime(2026,1,2,12,15)
+    monkeypatch.setattr(w,'now',lambda:now)
+    monkeypatch.setattr(w,'CACHE',tmp_path/'cache')
+    def api(url,**kw):
+        return httpx.Response(200,json=weather_data(now),request=httpx.Request('GET',url))
+    def fail(*a,**kw):
+        raise OSError('cache unavailable')
+    monkeypatch.setattr(httpx,'get',api)
+    monkeypatch.setattr(Path,method,fail)
+    result=w.weather()
+    assert result['time']==now.isoformat() and result['fallback'] is False
+
 def test_rain_tomorrow():
     values=weather_data(datetime(2026,1,2,12,15))
     values['hourly']['rain']=[0]*73
@@ -53,6 +141,7 @@ def test_health(monkeypatch,tmp_path):
         response=client.get('/api/health')
         assert response.status_code==(503 if status=='error' else 200)
         body=response.json()
+        assert set(body)=={'status','data','weatherCache','reports'}
         assert body['status']==status and tmp_path.name not in response.text
         return body
     missing=check('degraded')
@@ -76,5 +165,13 @@ def test_health(monkeypatch,tmp_path):
     monkeypatch.setenv('NGAPMAP_ENABLE_REPORTS','0')
     assert check('ok')['reports']==dict(enabled=False,dbReadable=False)
     assert client.get('/api/replay',params=dict(scenario=1,seed=0,session='a'*32)).status_code==200
+    folder=tmp_path/'data'/'hanoi_2025_2026'
+    folder.mkdir(parents=True)
+    for name in app.src.HANOI_FILES:
+        copyfile(app.src.ROOT/'data'/'hanoi_2025_2026'/f'{name}.csv',folder/f'{name}.csv')
     monkeypatch.setattr(app.src,'ROOT',tmp_path)
+    assert check('ok')['data']=='ok'
+    (folder/'tran_mua.csv').write_text('invalid')
+    assert check('degraded')['data']=='ok'
+    (folder/'diem_ngap.csv').write_text('invalid')
     assert check('error')['data']=='error'

@@ -4,12 +4,26 @@
 
 Phiên mới mở **Hiện tại** để tra cứu mưa và lịch sử. **Tìm tuyến** mở **Toàn Hà Nội**. Phát lại, mô phỏng và tuyến mẫu nằm trong **Học thuật**. Xem [luồng sử dụng, quyền riêng tư và khả năng chịu lỗi](NGAPMAP-MOBILE.md#cập-nhật-sau-nâng-cấp-mobile-first).
 
+### U1–U8, manifest tối giản và sửa lỗi Nhóm A · 31/12/2026
+
+Bản trên nền `3320910` sẵn sàng đẩy lên GitHub và triển khai lên Render. Chưa xác minh bản mới trên Render. Quản trị tiếp tục ở **Nấc 0** (Git/CSV và `/api/health`).
+
+- **Bản đồ và thẻ phố.** Ứng dụng đặt tâm bản đồ trước khi gọi `/api/settings`, kể cả với `live=false` hoặc `/?demo=1`. Mưa và lịch sử tải song song, có thể thử lại riêng. Nếu `/api/history` lỗi, thẻ phố ưu tiên báo lỗi và hiện **Thử lại lịch sử**. Chưa có dữ liệu thì không kết luận ghi nhận thuộc nhánh khác.
+- **Tuyến toàn Hà Nội.** Khi đủ tọa độ A/B, OSRM không chờ danh mục đường. Ghim tím chỉ xuất hiện khi đường có lịch sử và có đúng một vị trí trong `static/duong.json`. Nếu danh mục tải muộn, ứng dụng vẽ lại ghim trên tuyến đang chọn, giữ nguyên khung nhìn. Đường nhiều nhánh chỉ có cảnh báo bằng chữ và nút xem nguồn.
+- **Thời tiết.** Dự báo chỉ hiện các giờ còn lại. `weather.py` (`SOURCE_SKEW`) và `browserWeather()` trong `static/hanoi.js` cho phép giờ nguồn đi trước tối đa **5 phút**. Giờ ghi cache vẫn không được nằm trong tương lai. Nếu một trong hai mốc quá 2 giờ, dữ liệu được đánh dấu cũ.
+- **Cache máy chủ.** Khi `old=True`, máy chủ tải lại từ Open-Meteo kể cả với cache dưới 10 phút. Máy chủ nhả khóa khi gọi mạng và trả bản lưu sẵn có cho yêu cầu đồng thời. Nếu ghi hoặc đổi tên tệp cache gặp `OSError`, dữ liệu mới hợp lệ vẫn được trả với `fallback=false`.
+- **API và giao diện.** Phản ánh quá hạn bị lọc ngay khi đọc. `GET /` yêu cầu kiểm tra lại HTML. Trang khai báo `static/manifest.json` và gắn `?v=20261231` cho CSS/JS chính. Xem [header bảo mật và hợp đồng API](../README.md#api-cục-bộ).
+- **Nguồn dữ liệu.** `/api/sources` giữ riêng 44 dòng Hai Bà Trưng (22 ghi nhận ngập, 21 cảnh báo trước, 1 dềnh nước). `historyLatest` là ngày ghi nhận ngập mới nhất trong kho Hà Nội 2025–2026, hiện là `2026-09-17`.
+
+**Kiểm thử cục bộ.** `.\.venv\Scripts\python.exe -m pytest -q` đạt **83 passed, 1 warning** (cảnh báo deprecation từ Starlette/AnyIO). **13/13 bộ Playwright đạt**. `mobile_upgrade.cjs` gồm **13 nhóm**. `layout.cjs` ghi nhận 0 lỗi trên 8 viewport từ `320×568` đến `1440×900`. `contrast.cjs` thực hiện **1.291 kiểm tra**, tỷ lệ tương phản thấp nhất `4.869:1`. Chưa đo trên mạng 4G hoặc điện thoại thật.
+
 ### API và vận hành
 
 - FastAPI bật `GZipMiddleware(minimum_size=1000)`. `GET /api/settings` giữ các trường cũ và thêm `reportsEnabled: boolean`.
 - Mặc định `NGAPMAP_ENABLE_REPORTS=0`. `POST /api/reports` trả HTTP 403, không ghi SQLite. `frames_for()` bỏ qua SQLite nên tệp hỏng không làm gián đoạn `/api/replay`, `/api/state` hoặc `/api/routes`.
 - Chỉ bật cục bộ bằng `$env:NGAPMAP_ENABLE_REPORTS="1"` trước khi khởi động. Máy chủ tự thêm `created_at` vào bảng cũ, ghi thời điểm theo giây Unix (UTC). Mỗi lần ghi, máy chủ dọn dòng có `created_at > 0` quá 24 giờ (`REPORT_RETENTION_SECONDS=86400`) và giới hạn tổng số dòng (`MAX_REPORT_ROWS=5000`).
 - `GET /api/health` chỉ đọc dữ liệu và trạng thái bộ nhớ đệm, không tạo bảng, gọi mạng hay ghi cache. [render.yaml](../render.yaml#L9) đặt `healthCheckPath: /api/health` và `NGAPMAP_ENABLE_REPORTS` bằng `"0"`.
+- Trong `HANOI_FILES`, `diem_ngap.csv` thuộc dữ liệu lõi. Bốn CSV phụ là `tran_mua.csv`, `mua_do_duoc.csv`, `nguong_cong_bo.csv` và `du_an_thoat_nuoc.csv`. Nếu lõi tốt, thiếu hoặc sai dữ liệu ở bất kỳ tệp phụ nào trả `200 degraded`, `data=ok`. Lỗi lõi luôn ưu tiên `503 error`, kể cả khi nguồn phụ cũng lỗi.
 
 Phản hồi `GET /api/health` có bốn trường cấp cao nhất.
 
@@ -22,7 +36,7 @@ Phản hồi `GET /api/health` có bốn trường cấp cao nhất.
 
 Quản trị ở **Nấc 0** (Git/CSV và `/api/health`). Chỉ triển khai **Nấc 1a** (`/admin` nội bộ và nhật ký dự báo F7) nếu hội đồng yêu cầu.
 
-### Kết quả kiểm chứng sau nâng cấp
+### Kết quả kiểm chứng Mobile-First trước U1–U8
 
 `.\.venv\Scripts\python.exe -m pytest -q` đạt **69 passed, 1 warning**. Cảnh báo deprecation đến từ Starlette/AnyIO. **13/13 bộ kiểm thử trình duyệt** trong `work/` đạt.
 

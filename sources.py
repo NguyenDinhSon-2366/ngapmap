@@ -87,6 +87,7 @@ def routes():
     (ROOT/'data/routes.json').write_text(json.dumps(result,ensure_ascii=False),encoding='utf8')
 
 
+HANOI_YEARS = (2025, 2026)
 HANOI_FILES = {
     'diem_ngap': 'ten_diem ten_duong quan_huyen mo_ta_vi_tri ngay gio_bat_dau gio_het_ngap do_sau_cm mo_ta_do_sau loai do_tin_cay kiem_tra',
     'tran_mua': 'ngay gio_bat_dau gio_tanh luong_mua_lon_nhat_mm tram_lon_nhat so_diem_ngap thoi_gian_rut',
@@ -102,7 +103,7 @@ def check_field(key, value):
         return url.scheme in ('http', 'https') and url.hostname and not re.search(r'\s', value)
     if key in ('ngay', 'ngay_van_hanh', 'tu_luc', 'den_luc'):
         pattern = '%Y-%m-%d %H:%M' if key in ('tu_luc', 'den_luc') and ' ' in value else '%Y-%m-%d'
-        return datetime.strptime(value, pattern).year in (2025, 2026)
+        return datetime.strptime(value, pattern).year in HANOI_YEARS
     if key.startswith('gio_'):
         return datetime.strptime(value, '%H:%M')
     if key in ('luong_mua_mm', 'luong_mua_lon_nhat_mm', 'do_sau_cm'):
@@ -114,7 +115,7 @@ def check_field(key, value):
     if key == 'so_diem_ngap':
         return re.fullmatch(r'>?\d+(?: \((?:trung tâm|nêu tên)\))?', value)
     if key == 'nam':
-        return value in ('2025', '2026')
+        return value in map(str, HANOI_YEARS)
     if key == 'thoi_luong_phut':
         return value.isdecimal() and 0 < int(value) <= 4320
     if key == 'loai':

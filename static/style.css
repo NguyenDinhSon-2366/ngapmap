@@ -6,7 +6,7 @@
  font:var(--md)/1.5 'Be Vietnam Pro',sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg)
 }
 *{box-sizing:border-box}
-body,h1,h2,p{margin:0}body{height:100dvh;display:flex;flex-direction:column;min-width:320px}
+body,h1,h2,p{margin:0}body{height:100vh;height:100dvh;display:flex;flex-direction:column;min-width:320px}
 [hidden]{display:none!important}button,input,select{font:inherit;color:inherit;min-height:44px;min-width:44px}
 button{display:inline-flex;align-items:center;justify-content:center;gap:var(--s);border:1px solid transparent;font-weight:600;cursor:pointer;background:none;border-radius:var(--r);padding:0 var(--m)}
 button:hover{background:var(--bg)}button:disabled{cursor:default;opacity:.65}
@@ -148,10 +148,11 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
 #sources a,#fact a{display:flex;align-items:center;min-height:44px;padding:6px 0;color:var(--blue);border-bottom:1px solid var(--line)}
 #sources summary{padding:12px;cursor:pointer;font-weight:600;min-height:44px}
 #weather{display:flex;flex-direction:column;gap:10px}
-#weather p,#sources p{font-size:14px;line-height:1.55}
+#weather p,#sources p{font-size:15px;line-height:1.5}
 .weather-head h1{font-size:20px;line-height:1.25}
 .meta-line{font-size:13px;color:var(--soft)}
 .rain-now strong{font-size:18px;line-height:1.35;color:var(--navy)}
+.rain-next{font-size:15px;font-weight:600;color:var(--navy);line-height:1.4}
 .weather-badges{flex-wrap:wrap;gap:6px}
 .rain-pill,.stale-pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:var(--pill);font-size:13px;font-weight:700}
 .rain-none{background:#e3f4ee;color:#1c6b54}
@@ -160,10 +161,11 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
 .rain-heavy,.rain-severe{background:#fdebe7;color:#7d1738}
 .stale-pill{background:#fff1d6;color:#8a4b00;border:1px solid #d49d4a}
 .obs-limit{font-size:13px;font-weight:600;color:var(--soft)}
-.street-hist-line{background:var(--sky);padding:8px 10px;border-radius:var(--r);color:var(--navy);font-weight:500}
+.street-hist-line{background:var(--sky);padding:8px 10px;border-radius:var(--r);color:var(--navy);font-weight:500;font-size:14px;line-height:1.45;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.street-hist-line button{min-height:44px;font-size:14px}
 .weather-cta{gap:8px;flex-wrap:wrap}
-.weather-cta .primary{flex:1;min-height:52px;font-size:16px}
-.weather-cta .ghost-btn{min-height:52px}
+.weather-cta .primary,.weather-cta .ghost-btn{min-height:52px;font-size:16px}
+.weather-cta .primary{flex:1}
 .weather-extra{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .hourly{display:flex;overflow:auto;gap:8px;padding:10px 0}
 .hourly div{display:flex;flex-direction:column;justify-content:end;align-items:center;flex:none;min-width:56px;gap:4px;font-size:12px}
@@ -204,7 +206,7 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
 
 /* Tuyến toàn thành phố */
 #routeMode{width:100%;margin:0 0 8px;color:var(--navy);font-weight:600;background:var(--sky);border-color:#8eaabc}
-.cityRouting :is(#summary,#details,#handle,#modebar,footer,.search-wrap,#checkAreaWeather,#fitPast,.legend,#locate,.leaflet-marker-icon:not(.city-end)){display:none!important}
+.cityRouting :is(#summary,#details,#handle,#modebar,footer,.search-wrap,#checkAreaWeather,#fitPast,.legend,#locate,.leaflet-marker-icon:not(.city-end):not(.route-past-pin)){display:none!important}
 .cityRouting #geo{display:grid;grid-template-columns:minmax(0,1fr) 390px;grid-template-rows:100%;gap:0}
 .cityRouting .frame,.cityRouting #panel{position:relative;inset:auto;width:100%;height:100%;min-height:0;border-radius:0;transition:none}
 .cityRouting #panel{display:flex;flex-direction:column;overflow:hidden;padding:0}
@@ -221,11 +223,11 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
 .route-submit-bar{flex:none;display:flex;gap:8px;padding:10px 16px;background:white;border-top:1px solid var(--line)}
 #findRoute{flex:1;min-height:52px;font-size:16px}
 #saveRouteBtn{min-height:52px;white-space:nowrap}
-#planner p{font-size:13px;line-height:1.5}
+#planner p{font-size:14px;line-height:1.5}
 #cityForm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .endpoint label{display:block;font-weight:600;margin-bottom:4px;font-size:14px}
 .endpoint label:before{content:"A";display:inline-grid;place-items:center;background:var(--navy);color:white;border-radius:50%;width:21px;height:21px;font-size:12px;margin-right:7px}
-.endpoint+.endpoint label:before{content:"B";background:var(--blue)}
+.endpoint label[for="destinationRoad"]:before{content:"B";background:var(--blue)}
 .pointRow{display:flex;gap:6px}
 .pointRow input{flex:1;min-width:0;border:1px solid #7f93a4;border-radius:var(--r);padding:0 10px;background:white;font-size:16px}
 .pointRow input::placeholder{color:var(--soft)}
@@ -240,8 +242,13 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
 #routeStatus:not(:empty){margin:10px 0;color:var(--navy);font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 #routeWeather:not(:empty){padding:10px 12px;background:var(--sky);border-radius:var(--r);color:var(--navy);margin-bottom:8px}
 #routeHistoryStatus:not(:empty){padding:8px 10px;background:var(--amber);color:var(--warn);border-radius:var(--r);margin-bottom:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;font-weight:600}
+.swap-row{display:flex;justify-content:flex-end}
+#swapRoute{min-height:44px;padding:0 12px;font-size:14px}
+.gmaps-link{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:44px;border:1px solid #9fc0d8;border-radius:var(--r);font-weight:600;text-decoration:none;font-size:14px;margin-bottom:8px}
+.route-past-pin{display:grid;place-items:center}
+.route-past-pin i{width:18px;height:18px;background:#653c86;border:3px solid white;border-radius:50%;box-shadow:var(--shadow)}
 #cityResults article{margin-block:10px;border:1px solid var(--line);border-radius:12px;padding:0 12px 12px}
-#cityResults article:has([aria-pressed=true]){border-color:var(--blue);box-shadow:inset 3px 0 var(--blue)}
+#cityResults article.selected,#cityResults article:has([aria-pressed=true]){border-color:var(--blue);box-shadow:inset 3px 0 var(--blue)}
 #cityResults p+p{margin-top:6px}
 .routeChoice{display:flex;justify-content:space-between;flex-wrap:wrap;width:100%;padding:8px 0;color:var(--soft)}
 .routeChoice strong{font-size:16px}
@@ -276,7 +283,7 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
  nav{position:fixed;bottom:0;left:0;right:0;height:calc(62px + env(safe-area-inset-bottom));padding:4px 8px env(safe-area-inset-bottom);z-index:900;background:white;border-top:1px solid var(--line)}
  nav button{flex-direction:column;gap:2px;font-size:12px;height:54px;flex:1;padding:0}
  #geo{--sheet:156px}
- .live #geo{--sheet:230px}
+ .live #geo{--sheet:256px}
  .story #geo,.story #geo.routing{--sheet:224px}
  .frame{position:absolute;inset:0 0 calc(var(--sheet) - 16px);border:0;border-radius:0}
  aside{position:absolute;bottom:0;left:0;right:0;height:var(--sheet);padding:0 14px 12px;border-radius:var(--round) var(--round) 0 0;box-shadow:0 -2px 10px #13231918;border:0;transition:height var(--duration) ease}
@@ -285,10 +292,11 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
  #handle:before{content:"";width:42px;height:5px;border-radius:5px;background:#7f93a4}
  #handle:after{content:"Chi tiết";font-size:12px;color:var(--soft);position:absolute;right:0}
  .open #handle:after{content:"Thu gọn"}
- #geo:has(#panel.open) .frame{visibility:hidden}
+ #geo.sheet-open .frame,#geo:has(#panel.open) .frame{visibility:hidden}
  #panel.open{height:100%;border-radius:0;overflow:auto;padding-bottom:20px}
  #panel.open #handle{border-bottom:1px solid var(--line);margin-bottom:8px;min-height:44px}
  .search-wrap{top:8px;left:8px;width:calc(100% - 16px)}
+ .street-choices{max-height:190px}
  #pastLayer span{font-size:12px}
  .zoom{right:8px;bottom:22px;gap:2px}#home{margin-bottom:0}
  .legend{left:8px;bottom:22px;gap:6px;padding:6px 8px;font-size:12px}.legend b,.legend .record{display:none}
@@ -298,7 +306,8 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
  #weather{gap:6px}
  .weather-head h1{font-size:18px}
  .rain-now strong{font-size:16px}
- .weather-cta .primary,.weather-cta .ghost-btn{min-height:48px}
+ .rain-next{font-size:14px}
+ .weather-cta .primary,.weather-cta .ghost-btn{min-height:52px;font-size:15px}
  #title{font-size:16px}#subtitle{font-size:13px;margin:2px 0 6px}
  #modebar{padding:4px 8px;gap:4px}
  #modebar select{flex:1;min-width:100px;font-size:12px}
@@ -320,10 +329,10 @@ th{background:var(--bg);font-size:13px}td:first-child{text-align:left;font-weigh
  .cityRouting .zoom{bottom:20px}
 }
 @media(max-width:420px) and (max-height:700px){
- .live #geo{--sheet:236px}
+ .live #geo{--sheet:264px}
  .cityRouting #geo{grid-template-rows:28% minmax(0,1fr)}
  .cityRouting .zoom{grid-template-columns:44px 44px;bottom:14px}
- .cityRouting #routePrivacy{font-size:12px}
+ .street-choices{max-height:175px}
  #panel:not(.open) #handle{min-height:44px}
 }
 @media(max-width:379px){

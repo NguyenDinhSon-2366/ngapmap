@@ -1,6 +1,8 @@
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
 const url=process.env.NGAP_URL||'http://127.0.0.1:8045'
-const hour=i=>new Date(Date.UTC(2026,6,9)+i*36e5).toISOString().slice(0,16)
+const baseHour=Math.floor(Date.now()/36e5)*36e5
+const hour=i=>new Date(baseHour+7*36e5+(i-30)*36e5).toISOString().slice(0,16)
+const viHour=s=>s.slice(11,16)+' '+s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)
 const times=Array.from({length:96},(_,i)=>hour(i))
 const weather={current:{time:hour(30),temperature_2m:27,relative_humidity_2m:80,wind_speed_10m:5,rain:1.2},
  minutely_15:{time:[hour(30)],rain:[0.3]},hourly:{time:times,rain:times.map((_,i)=>i===32?2:0),precipitation_probability:times.map(()=>50)}}
@@ -57,6 +59,7 @@ const routes=[route([105.81,20.99655],['','Đường Nguyễn Trãi','Phố Nguy
    await p.locator('#destinationRoadList button').first().click()
    await find()
    await cards.first().waitFor()
+   await cards.first().locator('.streetReport').first().waitFor()
    assert.equal(calls[0],'https://router.project-osrm.org/route/v1/driving/'+a+';'+b+'?alternatives=true&steps=true&overview=full&geometries=geojson')
    assert.deepEqual(forecasts,[b])
    assert.equal(await cards.count(),2)
@@ -66,7 +69,7 @@ const routes=[route([105.81,20.99655],['','Đường Nguyễn Trãi','Phố Nguy
    assert.match(await cards.first().innerText(),/có thể là đường cùng tên ở nơi khác/)
    assert.match(await cards.last().innerText(),/Chưa có ghi nhận ngập.*Không có dữ liệu/)
    await p.waitForSelector('#routeWeather strong')
-   assert.match(await p.innerText('#routeWeather'),/1,2 mm.*08:00 10\/07\/2026/s)
+   assert.match(await p.innerText('#routeWeather'),new RegExp('1,2 mm.*'+viHour(hour(32)).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'s'))
    const checkMap=async()=>{
     assert.equal(await p.locator('.city-end:visible').count(),2)
     assert.equal(await p.locator('#map path[stroke-dasharray]').count(),1)

@@ -23,9 +23,17 @@ app.get('/api/weather')(weather_mod.weather)
 app.mount('/static',StaticFiles(directory=c.ROOT/'static'),name='static')
 
 
+@app.middleware('http')
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    return response
+
+
 @app.get('/')
 def home():
-    return FileResponse(c.ROOT/'static/index.html')
+    return FileResponse(c.ROOT/'static/index.html',headers={'Cache-Control':'no-cache'})
 
 
 def reports_enabled():
@@ -106,8 +114,9 @@ def frames_for(scenario, seed, session, minute=None):
     if reports_enabled():
         with database() as db:
             rows = db.execute('''SELECT zone,minute,device,flooded FROM session_reports
-                WHERE session=? AND scenario=? AND seed=? AND minute<? ORDER BY minute''',
-                (session,scenario,seed,n)).fetchall()
+                WHERE session=? AND scenario=? AND seed=? AND minute<?
+                AND (created_at = 0 OR created_at >= ?) ORDER BY minute''',
+                (session,scenario,seed,n,int(time.time())-c.REPORT_RETENTION_SECONDS)).fetchall()
     frames = [dict(minute=t,rain=v,zones=[]) for t,v in enumerate(series(rain[0,:n]))]
     for z,(name,x,y) in enumerate(c.ZONES):
         r,w,p = rain[z,:n],depth[z,:n],ps[z]
@@ -202,6 +211,13 @@ def health():
     except (OSError, sqlite3.Error):
         readable=False
     status='ok'
+    for name in src.HANOI_FILES:
+        if name=='diem_ngap':
+            continue
+        try:
+            src.hanoi_rows(name)
+        except (OSError, ValueError):
+            status='degraded'
     if not cache['present'] or cache['stale'] or (enabled and readable is False):
         status='degraded'
     if data=='error':
@@ -220,7 +236,12 @@ def settings():
 
 @app.get('/api/sources')
 def sources():
-    return dict(history=src.history,measured=src.measured,limits=src.limits,comparison=src.comparison)
+    try:
+        latest=max((r['ngay'] for r in src.hanoi_rows('diem_ngap') if r['loai']=='ngap'),default=None)
+    except (OSError,ValueError):
+        latest=None
+    return dict(history=src.history,measured=src.measured,limits=src.limits,comparison=src.comparison,
+                historyLatest=latest)
 
 
 @app.get('/api/history')

@@ -10,6 +10,16 @@ import sources
 client = TestClient(app)
 
 
+def test_sources(monkeypatch, tmp_path):
+    data = client.get('/api/sources').json()
+    assert {'history', 'measured', 'limits', 'comparison'} <= data.keys()
+    assert data['historyLatest'] == '2026-09-17'
+    monkeypatch.setattr(sources, 'ROOT', tmp_path)
+    assert client.get('/api/sources').json() == dict(data, historyLatest=None)
+    monkeypatch.setattr(sources, 'hanoi_rows', lambda name: [{'loai': 'nguy_co', 'ngay': '2026-12-31'}])
+    assert client.get('/api/sources').json()['historyLatest'] is None
+
+
 def test_history():
     response = client.get('/api/history')
     assert response.status_code == 200
@@ -29,6 +39,7 @@ def test_history():
 
 @pytest.mark.parametrize('name,key,value', [
     ('diem_ngap', 'ngay', '2025-02-29'),
+    ('diem_ngap', 'ngay', '2027-01-01'),
     ('diem_ngap', 'do_sau_cm', '30-10'),
     ('diem_ngap', 'gio_het_ngap', '24:01'),
     ('diem_ngap', 'loai', 'khac'),
@@ -38,6 +49,7 @@ def test_history():
     ('tran_mua', 'so_diem_ngap', '-1'),
     ('tran_mua', 'luong_mua_lon_nhat_mm', '3001'),
     ('nguong_cong_bo', 'thoi_luong_phut', '0'),
+    ('nguong_cong_bo', 'nam', '2024'),
     ('du_an_thoat_nuoc', 'url', 'javascript:alert(1)'),
 ])
 def test_invalid_history(tmp_path, monkeypatch, name, key, value):
@@ -56,6 +68,7 @@ def test_invalid_history(tmp_path, monkeypatch, name, key, value):
         response = client.get('/api/history')
         assert response.status_code == 500
         assert key in response.json()['detail']
+        assert client.get('/api/sources').json()['historyLatest'] is None
 
 
 def test_places():

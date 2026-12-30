@@ -39,10 +39,12 @@ const device=(()=>{
 let live=readStorage('sessionStorage','live')!=='false'
 $('home').onclick=()=>{
  if(!planner.active){
+  gpsRequest++
+  streetReq++
   selectedStreet=null
   if(streetPin){streetPin.remove();streetPin=null}
-  if(weatherTarget)selectWeather(null)
-  else if(live&&tab==='map')weather()
+  if(weatherTarget)selectWeather(null,undefined,true)
+  else if(live&&tab==='map')weather(true)
  }
  center()
 }
@@ -113,6 +115,7 @@ function syncHandleControls(){
 }
 function expand(on){
  $('panel').classList.toggle('open',on)
+ $('geo').classList.toggle('sheet-open',on)
  $('handle').setAttribute('aria-expanded',on)
  $('handle').setAttribute('aria-label',on?'Thu gọn bảng thông tin':'Mở bảng thông tin')
  syncHandleControls()
@@ -350,6 +353,10 @@ function goLive(){
  weather()
 }
 function ensureAcademicLoaded(){
+ if(!cfg){
+  message('load','Đang kết nối máy chủ, thử lại sau giây lát.',start)
+  return
+ }
  if(!replay&&!controller){
   const scenario=+(readStorage('sessionStorage','scenario')??11)
   const rawSeed=readStorage('sessionStorage','seed')
@@ -362,6 +369,11 @@ function ensureAcademicLoaded(){
 $('mode').onchange=()=>{
  play(false)
  if($('mode').value==='current'){goLive();return}
+ if(!cfg){
+  $('mode').value='current'
+  message('load','Đang kết nối máy chủ, thử lại sau giây lát.',start)
+  return
+ }
  live=false
  const historic=$('mode').value==='history'
  expand(false)
@@ -531,7 +543,11 @@ $('next').onclick=()=>story.index===5?exitStory():advance()
 $('exit').onclick=()=>exitStory()
 document.onkeydown=e=>{if(e.key==='Escape'){if(story)exitStory();else{hideStreetList();expand(false)}}}
 function startDemo(){
- if(cfg&&!story)load(cfg.storyScenario,cfg.storySeed,0,true)
+ if(!cfg){
+  message('load','Đang kết nối máy chủ, thử lại sau giây lát.',start)
+  return
+ }
+ if(!story)load(cfg.storyScenario,cfg.storySeed,0,true)
 }
 $('demo').onclick=startDemo
 $('simRetry').onclick=()=>ensureAcademicLoaded()
@@ -601,7 +617,9 @@ $('scenario').onchange=()=>{
  else if(replay)$('scenario').value=replay.scenario
 }
 $('seedform').onsubmit=e=>{
- e.preventDefault();if(replay)load(replay.scenario,+$('seed').value);else ensureAcademicLoaded()
+ e.preventDefault()
+ if(!cfg){message('load','Đang kết nối máy chủ, thử lại sau giây lát.',start);return}
+ if(replay)load(replay.scenario,+$('seed').value);else ensureAcademicLoaded()
 }
 async function loadResults(){
  try{
@@ -621,10 +639,28 @@ window.onoffline=()=>{
  message('offline',msg,()=>navigator.onLine?message('offline'):window.onoffline())
 }
 window.ononline=()=>message('offline')
+let settingsRequest=null,mapViewReady=false
 async function start(){
+ const forceDemo=new URLSearchParams(location.search).get('demo')==='1'
+ if(!mapViewReady){
+  map.setView([21.005,105.845],13,{animate:false})
+  mapViewReady=true
+ }
+ if(!forceDemo&&live&&!settingsRequest){
+  view(tab)
+ }
+ if(settingsRequest)settingsRequest.abort()
+ const req=new AbortController()
+ settingsRequest=req
+ const t=makeTimeoutSignal(10000,req.signal)
+ const wakeTimer=setTimeout(()=>{
+  if(settingsRequest===req&&!cfg)message('load','Máy chủ đang khởi động hoặc mạng chậm. Vẫn có thể tra mưa và tìm tuyến.')
+ },1500)
  try{
-  const forceDemo=new URLSearchParams(location.search).get('demo')==='1'
-  cfg=await get('/api/settings')
+  const loaded=await get('/api/settings',{signal:t.signal})
+  if(settingsRequest!==req)return
+  cfg=loaded
+  message('load')
   $('scenario').replaceChildren(...Object.entries(cfg.scenarios).map(([v,name])=>new Option(name,v)))
   $('seed').max=cfg.maxSeed
   $('seed').value=readStorage('sessionStorage','seed')??30
@@ -643,9 +679,20 @@ async function start(){
   }
   const savedRouteMode=readStorage('sessionStorage','routeMode')
   if(savedRouteMode)$('routeMode').value=live?'city':savedRouteMode
-  view(tab)
-  if(!live)ensureAcademicLoaded()
- }catch(e){message('load',failure(e),start)}
+  if(!live){
+   view(tab)
+   ensureAcademicLoaded()
+  }else if(tab!=='map'){
+   view(tab)
+  }
+ }catch{
+  if(settingsRequest!==req)return
+  message('load',forceDemo?failure(new TypeError()):'Máy chủ đang khởi động hoặc mất kết nối. Vẫn có thể tra mưa và tìm tuyến.',start)
+ }finally{
+  clearTimeout(wakeTimer)
+  t.clear()
+  if(settingsRequest===req)settingsRequest=null
+ }
 }
 window.onresize=()=>{
  if(tab==='sim'&&data)render()
