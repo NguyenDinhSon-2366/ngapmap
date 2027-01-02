@@ -1,3 +1,4 @@
+from bisect import bisect_right
 from typing import NamedTuple
 import numpy as np
 import config as c
@@ -42,15 +43,15 @@ def fill_gaps(rain):
     return np.where(valid, rain, 0)[np.maximum.accumulate(np.where(valid,np.arange(len(rain)),0))]
 
 
-def projected(rain, oracle=None):
+def projected(rain, oracle=None, horizon=c.H):
     x = fill_gaps(rain)
     sums = np.r_[0., np.cumsum(x)]
-    h = np.arange(1,c.H+1)
+    h = np.arange(1,horizon+1)
     start = np.maximum(0, np.arange(1,len(x)+1)[:,None] + h - c.WINDOW)
     past = sums[1:,None] - sums[start]
     if oracle is None:
         return past + rolling(x,c.MEAN)[:,None]/c.MEAN*h
-    future = np.cumsum(np.pad(oracle,(0,c.H)))
+    future = np.cumsum(np.pad(oracle,(0,horizon)))
     return past + future[np.arange(len(x))[:,None]+h] - future[:len(x),None]
 
 
@@ -124,11 +125,11 @@ def train(scenario, seed):
     return history
 
 
-def risk(rain, theta, lag, oracle=None):
+def risk(rain, theta, lag, oracle=None, horizon=c.H):
     if not np.isfinite(theta) or theta <= 0:
         raise ValueError('Cần ngưỡng mưa hữu hạn và dương')
     current = measured30(rain)
-    future = projected(rain,oracle)
+    future = projected(rain,oracle,horizon)
     peak = 0.
     last_active = 0
     held = np.zeros(len(rain))
@@ -147,11 +148,11 @@ def risk(rain, theta, lag, oracle=None):
     return result
 
 
-def cost(travel, points):
+def cost(travel, points, penalty=c.PENALTY):
     by_zone = {}
     for z,point in points:
         by_zone[z] = max(point, by_zone.get(z,0))
-    return travel + c.PENALTY*sum(by_zone.values())
+    return travel + penalty*sum(by_zone.values())
 
 
 def statuses(water, reports):
@@ -189,33 +190,65 @@ def status(water, reports):
     return list(statuses(water,reports))[-1]
 
 
-def choose(zones, routes_config=c.ROUTES):
+def _rank(zones, routes_config, penalty, horizon, wait):
     routes = []
     for name,travel,visits,path in routes_config:
         reasons,points,blocked,high = [],[],False,False
+        status = 'eligible' if visits else 'insufficient'
         if not visits:
             reasons.append('Chưa có điểm theo dõi trên tuyến này')
         for z,eta in visits:
+            eta += wait
             zone = zones[z]
             label = c.ZONES[z][0]
-            if eta > c.H or zone['data']!='Bình thường' or not zone.get('indices'):
+            indices = zone.get('indices')
+            if eta > horizon or zone['data']!='Bình thường' or indices is None or len(indices)<eta:
+                status = 'out_of_horizon' if eta > horizon else 'insufficient'
                 reasons.append(label+' · chưa đủ căn cứ')
             elif zone['state']=='Đang ngập':
                 if zone['dry'] is None or (zone['retreat'] is not None and zone['dry']+eta < zone['retreat']):
                     reasons.append(label+' · đang ngập, loại tuyến')
                     blocked = True
+                    status = 'blocked'
                 else:
+                    status = 'recheck'
                     reasons.append(label+' · chờ và kiểm tra lại khi nước rút')
             else:
-                level = int(np.searchsorted(c.CUTS,zone['indices'][eta-1],side='right'))
+                level = bisect_right(c.CUTS,indices[eta-1])
                 points.append((z,c.POINTS[level]))
-                # Xét cả 15 phút vì giờ tới tính theo ô tô, chưa tính kẹt xe.
-                high |= max(zone['indices']) >= c.CUTS[-1]
+                # Xét cả chân trời vì giờ tới tính theo ô tô, chưa tính kẹt xe.
+                high |= max(indices[:horizon]) >= c.CUTS[-1]
                 reasons.append(f'{label} · phút +{eta} · {c.LEVELS[level].lower()}')
-        score = cost(travel,points) if visits and len(points)==len(visits) else None
-        routes.append(dict(name=name,minutes=travel,score=score,reasons=reasons,path=path,blocked=blocked,high=bool(high)))
+        score = cost(travel,points,penalty) if visits and len(points)==len(visits) else None
+        routes.append(dict(name=name,minutes=travel,score=score,reasons=reasons,path=path,
+                           blocked=blocked,high=bool(high),status='blocked' if blocked else status))
     eligible = [i for i,r in enumerate(routes) if r['score'] is not None]
     return dict(routes=routes,best=min(eligible,key=lambda i:routes[i]['score'],default=None))
+
+
+def choose(zones, routes_config=c.ROUTES, penalty=c.PENALTY, horizon=c.H):
+    result = _rank(zones,routes_config,penalty,horizon,0)
+    for route in result['routes']:
+        del route['status']
+    return result
+
+
+def evaluate_departures(zones, routes_config, windows=(0,5,10), horizon=c.H, penalty=c.PENALTY):
+    if any(w<0 for w in windows):
+        raise ValueError('Thời gian chờ phải không âm')
+    options = []
+    for wait in sorted(set(windows) | {0}):
+        option = _rank(zones,routes_config,penalty,horizon,wait)
+        best, routes = option['best'],option['routes']
+        score = routes[best]['score'] if best is not None else None
+        total = None if score is None else score+wait
+        statuses = {r['status'] for r in routes}
+        status = next((s for s in ('eligible','recheck','blocked','out_of_horizon') if s in statuses),'insufficient')
+        win = wait>0 and total is not None and options[0]['total_cost'] is not None and total<options[0]['total_cost']
+        options.append(dict(option,wait=wait,status=status,total_cost=total,expected_score=score,expected_win=win))
+    eligible = [o for o in options if o['best'] is not None]
+    best = min(eligible,key=lambda o:(o['total_cost'],o['wait'])) if eligible else None
+    return dict(options=options,best_wait=best['wait'] if best else None)
 
 
 

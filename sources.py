@@ -56,6 +56,19 @@ def main_road(xy, roads):
     top=max(hits,key=hits.get)
     return re.sub(r'^(Phố|Đường) ','',top)
 
+def route_visits(r):
+    xy=r['geometry']['coordinates']
+    durations=[d for leg in r['legs'] for d in leg['annotation']['duration']]
+    if len(durations)!=len(xy)-1:
+        raise ValueError('Số đoạn OSRM không khớp hình học tuyến')
+    visits=[]
+    for z,p in enumerate(points):
+        distances=[math.hypot((x-float(p['kinh_do']))*104000,(y-float(p['vi_do']))*111000) for x,y in xy]
+        if min(distances)<=50:
+            visits.append((z,max(1,round(sum(durations[:distances.index(min(distances))])/60))))
+    return visits
+
+
 def routes():
     geo_path=ROOT/'static/hanoi.geojson'
     roads=[]
@@ -64,18 +77,23 @@ def routes():
             p=f['properties']
             if f['geometry']['type']=='LineString' and p.get('n') and p.get('k') in ('primary','secondary','trunk','tertiary') and not p['n'].startswith('Cầu vượt'):
                 roads.append((p['n'],f['geometry']['coordinates']))
-    result=[]
+    inputs=[]
     for i,d in [(17,'Thanh Nhàn'),(0,'Vĩnh Tuy')]:
         url,raw=json.loads((ROOT/'data'/f'osrm{i}.json').read_text('utf8'))
+        inputs.append((d,url,raw['routes']))
+    branches=json.loads((ROOT/'data/osrm_control.json').read_text('utf-8-sig'))['branches']
+    if len(branches)!=2 or any(b['response']['code']!='Ok' or len(b['response']['routes'])!=1 for b in branches):
+        raise ValueError('Cần hai nhánh OSRM đối chứng')
+    inputs.append(('Ngô Quyền (đối chứng 2 vùng)',[b['url'] for b in branches],
+                   [b['response']['routes'][0] for b in branches]))
+    result=[]
+    for d,url,routes_data in inputs:
         paths=[]
-        for idx,r in enumerate(raw['routes']):
+        for idx,r in enumerate(routes_data):
             xy=r['geometry']['coordinates']
-            durations=r['legs'][0]['annotation']['duration']
-            visits=[]
-            for z,p in enumerate(points):
-                distances=[math.hypot((x-float(p['kinh_do']))*104000,(y-float(p['vi_do']))*111000) for x,y in xy]
-                if min(distances)<=50:
-                    visits.append((z,max(1,round(sum(durations[:distances.index(min(distances))])/60))))
+            visits=route_visits(r)
+            if len(result)==2 and (not any(z==3+idx for z,_ in visits) or any(eta>15 for _,eta in visits)):
+                raise ValueError(f'Nhánh {idx+1} sai vùng hoặc vượt 15 phút')
             if visits:
                 name='Qua '+['Minh Khai','Mạc Thị Bưởi','Bạch Mai','Bà Triệu','Hàng Chuối','Đại Cồ Việt'][visits[0][0]]
             else:
@@ -84,7 +102,11 @@ def routes():
             paths.append([name,round(r['duration']/60,2),visits,xy])
         if not any(p[2] for p in paths):raise ValueError(d)
         result.append(dict(name=d,url=url,paths=paths))
-    (ROOT/'data/routes.json').write_text(json.dumps(result,ensure_ascii=False),encoding='utf8')
+    target=ROOT/'data/routes.json'
+    prefix=json.dumps(result[:2],ensure_ascii=False).encode('utf8')[:-1]
+    if target.exists() and not target.read_bytes().startswith(prefix):
+        raise ValueError('Hai điểm đến gốc đã thay đổi')
+    target.write_text(json.dumps(result,ensure_ascii=False),encoding='utf8')
 
 
 HANOI_YEARS = (2025, 2026)

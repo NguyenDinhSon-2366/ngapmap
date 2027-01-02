@@ -4,7 +4,7 @@ Phiên mới mở **Bản đồ** ở chế độ **Hiện tại**. Bạn có th
 
 Trên điện thoại (360–430 px), thanh dưới có ba tab **Bản đồ | Tìm tuyến | Học thuật**. Chọn **Bản đồ** hoặc **Tìm tuyến** sau khi xem **Học thuật** sẽ trở về **Hiện tại**. Thanh trên gồm **NgậpMap | ⓘ | Demo 90s**. Nút **ⓘ** (44×44 px) mở **Dữ liệu và nguồn**.
 
-**31/12/2026.** Bản trên nền `3320910` gồm U1–U8, manifest tối giản và các bản sửa lỗi Nhóm A, đã sẵn sàng đẩy lên GitHub và triển khai lên [Render](https://ngapmap.onrender.com). Chưa xác minh bản mới trên Render. Xem [báo cáo bàn giao](docs/BAN-GIAO.md) và [ghi chú Mobile-First](docs/NGAPMAP-MOBILE.md).
+**02/01/2027 (Khối A & Khối B).** Nền baseline `972142a` (tag `v1-baseline-972142a`). Đã hoàn tất thực nghiệm mở rộng `docs/study-v2/` (Gate G1: PASS, **F3 Gate 0: FAIL** nên dừng F3 ngoại tuyến), sửa nhãn trung thực phương tiện (mốc `10 cm` là quy ước mô phỏng, tuyến Google Maps xe máy có thể khác tuyến ô tô OSRM), thêm **Phòng thử `QUORUM=2`**, **SQLite 4 bảng** (F7 bất biến bằng trigger), và **`/admin` nội bộ (F6–F7)** khóa cứng `404` trên bản công khai [Render](https://ngapmap.onrender.com) (`NGAPMAP_ENABLE_REPORTS="0"`, không đặt hash admin). Xem [báo cáo bàn giao](docs/BAN-GIAO.md) và [ghi chú Mobile-First](docs/NGAPMAP-MOBILE.md).
 
 Ứng dụng đặt tâm bản đồ trước khi gọi `/api/settings`, kể cả khi `live=false` hoặc mở `/?demo=1`. Khung **Hiện tại** không phải chờ cấu hình. Trang dùng `static/manifest.json` tối giản và gắn `?v=20261231` cho CSS và JavaScript chính. Trình duyệt cũ có phương án dự phòng với `100vh`, lớp CSS thay cho `:has()` và cách mở hộp thoại khi thiếu `showModal()`.
 
@@ -36,7 +36,7 @@ Mở `http://127.0.0.1:8000/` trong trình duyệt (dừng bằng `Ctrl+C`). N�
   4. `3` — Ngã năm Bà Triệu - Nguyễn Du
   5. `4` — Hàng Chuối
   6. `5` — Đại Cồ Việt - Giải Phóng (**Nguồn chưa chắc chắn**, không gọi là điểm hay ngập)
-- **Tuyến mẫu trong Học thuật** đi từ cổng Bách Khoa đến **Thanh Nhàn** (qua Bạch Mai, điểm 2, hoặc qua Trần Khát Chân) và **Vĩnh Tuy** (qua Minh Khai, điểm 0, hoặc qua Trần Khát Chân). Các tuyến qua Trần Khát Chân chưa có điểm theo dõi. Thời gian ô tô từ OSRM chưa tính kẹt xe. Chạy `.\.venv\Scripts\python.exe sources.py` để tạo lại `data/routes.json` từ `data/osrm17.json` và `data/osrm0.json`.
+- **Tuyến mẫu trong Học thuật** đi từ cổng Bách Khoa đến **Thanh Nhàn** (qua Bạch Mai, điểm 2, hoặc qua Trần Khát Chân) và **Vĩnh Tuy** (qua Minh Khai, điểm 0, hoặc qua Trần Khát Chân), cùng hành lang đối chứng **Ngô Quyền** (`destination = 2`, từ Đại Cồ Việt qua Bà Triệu – Nguyễn Du hoặc Hàng Chuối, dùng trong `study-v2`). Các tuyến qua Trần Khát Chân chưa có điểm theo dõi. Thời gian ô tô từ OSRM chưa tính kẹt xe. Chạy `.\.venv\Scripts\python.exe sources.py` để tạo lại `data/routes.json` từ `data/osrm17.json`, `data/osrm0.json` và `data/osrm_control.json`.
 - **9 điểm lịch sử** (`data/diem_lich_su.csv`): 3 nơi báo chí từng ghi nhận ngập (ô vuông đặc) và 6 nơi từng được cảnh báo (ô vuông rỗng). Vị trí gần đúng theo tên phố, chỉ có ngày và nguồn. Không có độ sâu mô phỏng, không tham gia tính nguy cơ, chi phí tuyến hay thí nghiệm. Hiện khi bản đồ đủ gần (mức phóng từ 14), được ẩn khi chạy demo.
 - **Trong mô phỏng**, tuyến thiếu điểm theo dõi có `score = None`, không được so chi phí hay đề xuất. Khi tuyến có dữ liệu bị loại vì ngập, giao diện ghi `Tránh <tên điểm>` và nêu rõ tuyến thay thế chưa có điểm theo dõi. Nếu không đánh giá được tuyến nào, giao diện ghi **Chưa đủ căn cứ để đề xuất**.
 
@@ -46,7 +46,7 @@ Tab **Tìm tuyến** mở thẳng **Toàn Hà Nội**. Để xem tuyến mẫu B
 
 1. Nhập tên đường tại **Điểm đi** và **Điểm đến**. Có thể gõ không dấu, dùng phím mũi tên xuống để tới gợi ý, Tab để di chuyển và Enter để chọn. Với đường trùng tên, xem nhãn `gần <quận/huyện>` và kiểm tra dấu A hoặc B trên bản đồ.
 2. Có thể lấy vị trí hiện tại làm điểm đi. Để chọn chính xác hơn, bấm nút bản đồ bên cạnh từng ô rồi bấm vào bản đồ, hoặc dùng các phím mũi tên để di chuyển và Enter để chọn tâm. Esc hủy chọn.
-3. Dùng **⇄ Đảo A–B** để đổi chiều. Khi đã có hai tọa độ, **Tìm tuyến ô tô** gọi OSRM mà không chờ `duong.json`. Liên kết phụ **Mở Google Maps (xe máy)** chuyển hai điểm sang Google Maps.
+3. Dùng **⇄ Đảo A–B** để đổi chiều. Khi đã có hai tọa độ, **Tìm tuyến ô tô** gọi OSRM mà không chờ `duong.json`. Liên kết phụ **Mở Google Maps (xe máy, tuyến có thể khác)** chuyển hai điểm sang Google Maps.
 4. Các tuyến hiện theo thứ tự OSRM, chưa tính kẹt xe. Bấm tiêu đề để chọn tuyến (nét xanh liền). Các tuyến khác có nét đứt xám. Ghim tím chỉ đánh dấu vị trí gần đúng của đường có ghi nhận lịch sử và có đúng một vị trí trong `static/duong.json`. Bấm ghim để xem ngày và nguồn. Với đường nhiều nhánh, xem cảnh báo bằng chữ và bấm nút xem nguồn trên thẻ tuyến.
 
 Ứng dụng so khớp tên đường không phân biệt dấu và chữ hoa, chữ thường. Khi lịch sử hoặc danh mục đường tải muộn, ứng dụng cập nhật ghim tại chỗ và giữ nguyên khung nhìn. **Thử lại lịch sử** và **Thử lại thời tiết** không gọi lại OSRM. Bản tin có thể nói về đoạn đường khác. NgậpMap không tính độ sâu, nguy cơ hay chi phí ngập cho tuyến toàn thành phố.
@@ -104,7 +104,7 @@ Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), the
    - 45 mm rải đều 2 giờ: không điểm nào ngập.
    - Trận 29/5/2022 (104 mm / 2 giờ): Minh Khai ngập.
    - Trận 10/7/2026 (47,6 mm / 75 phút): **giả định** ngã năm Bà Triệu không ngập (lưu ý: bài báo chỉ không nêu điểm ngập ở Hai Bà Trưng, không chứng minh chắc chắn không ngập).
-2. **Ngưỡng ngập 10 cm vs định nghĩa Sở Xây dựng Hà Nội**: Dự án dùng **10 cm** làm mốc ngập gây cản trở xe máy trong mô phỏng. Theo Sở Xây dựng Hà Nội (7/2026), **"ngập úng"** là từ **30 cm** trở lên và kéo dài quá **30 phút**; dưới mức đó gọi là **"dềnh nước"**.
+2. **Ngưỡng ngập 10 cm vs định nghĩa Sở Xây dựng Hà Nội**: Dự án dùng **10 cm** làm quy ước ngập trong mô phỏng (không phải ngưỡng an toàn cho xe máy hay ô tô). Theo Sở Xây dựng Hà Nội (7/2026), **"ngập úng"** là từ **30 cm** trở lên và kéo dài quá **30 phút**; dưới mức đó gọi là **"dềnh nước"**.
 3. **Học ngưỡng và dự báo 15 phút**: Với mỗi vùng, lấy đỉnh tổng mưa trượt 30 phút tới khi nước đạt 10 cm (hoặc cả trận nếu khô). Tách biệt thì lấy trung điểm; chồng lấn thì cực tiểu hóa `2 × FN + FP` (ưu tiên ngưỡng nhỏ hơn khi hòa). Nếu thiếu nhóm thì dùng ngưỡng chung; nếu vẫn thiếu dùng ngưỡng mặc định **`34,82 mm`**. Với `h = 1..15`, `R30_du_kien(t+h) = R_(30-h)(t) + h × I5(t)`. Chỉ số nguy cơ = `max(đỉnh đo còn hiệu lực, max R30 dự kiến) / theta` (`<0,8`: Thấp; `0,8–<1`: Vừa; `>=1`: Cao — đây là **chỉ số**, không phải xác suất).
 4. **Chọn tuyến**: `Chi phí = phút đi + 20 × tổng điểm nguy cơ lớn nhất theo từng vùng` (`0,1 / 0,4 / 0,8` đều là giả định). Tuyến không có điểm theo dõi không được tính chi phí và không được đề xuất. Khi tuyến tốt nhất đi qua điểm có nguy cơ **Cao** trong 15 phút tới, web ghi `"Cân nhắc tránh …"` thay cho `"Đề xuất"`.
 5. **Giới hạn**: Mô hình hai bể không thay thế thủy lực đô thị; Open-Meteo là mô hình cấp khu vực thường thấp hơn trạm đo khi mưa rất lớn (xem bảng đối chiếu trong nút **Dữ liệu và nguồn**); 5 trận lịch sử đã dùng khi hiệu chỉnh nên không dùng để tuyên bố độ chính xác thực tế.
@@ -115,22 +115,33 @@ Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), the
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe experiment.py
 .\.venv\Scripts\python.exe study.py
+.\.venv\Scripts\python.exe study.py --v2
 ~~~
 
 - `experiment.py` chạy 6 kịch bản × 10 seed × 80 trận kiểm tra (sau 20 trận học) × **6 vùng** × 3 mô hình (M0, M1, M2) × 2 nguồn mưa = **172.800 hàng** trong `results/tung_tran.csv`, đồng thời xuất `tong_hop.csv`, `chenh_lech.csv`, `du_bao.png` và `doi_chieu.png` (dùng mưa tương lai thật để đối chiếu, không dùng được trong thực tế).
 - `study.py` chạy đánh giá theo từng phút trong cửa sổ 15 phút (B2) và đánh giá chọn tuyến (RQ3), xuất `docs/study/b2.csv`, `docs/study/rq3.csv` và `static/study.json`.
+- `study.py --v2` chạy giao thức `docs/study-v2/PROTOCOL.md` (hành lang đối chứng `DESTINATIONS[2]` Ngô Quyền, dev/holdout tách biệt, Strategy D, độ nhạy `λ`, sai số `I5`, và F3 Gate 0) xuất riêng vào `docs/study-v2/`. Kết quả: **F3 Gate 0 FAIL** (`0,0511%` chọn chờ, CI `[−0,00673; −0,00238]` điểm %) nên không mở API/UI F3.
 - Xem báo cáo bàn giao và bảng số liệu mới nhất tại [docs/BAN-GIAO.md](docs/BAN-GIAO.md). Các báo cáo cũ `docs/NANG-CAP.md` và `docs/KIEM-DINH.md` được giữ nguyên để đối chiếu lịch sử.
 
 ## API cục bộ
 
 `app.py` thêm hai header bảo mật `X-Content-Type-Options: nosniff` và `Referrer-Policy: strict-origin-when-cross-origin`. Riêng `GET /` trả thêm `Cache-Control: no-cache` để trình duyệt kiểm tra lại phiên bản `index.html`.
 
-- `GET /api/settings` giữ cấu hình giao diện, 6 kịch bản, 5 trận lịch sử, 6 điểm theo dõi, 2 điểm đến và bổ sung `reportsEnabled: boolean`.
+- `GET /api/settings` giữ cấu hình giao diện, 6 kịch bản, 5 trận lịch sử, 6 điểm theo dõi, 3 điểm đến (`0–1` mẫu gốc và `2` hành lang đối chứng Ngô Quyền) và bổ sung `reportsEnabled: boolean`.
 - `GET /api/health` chỉ đọc và giữ nguyên 4 trường JSON cấp cao nhất. Lỗi nguồn phụ, kể cả 4 CSV phụ của Hà Nội, trả `200 degraded`. Chỉ lỗi dữ liệu lõi trả `503 error`. Xem [danh sách CSV, cấu trúc phản hồi và cấu hình Render](docs/BAN-GIAO.md#api-và-vận-hành).
-- `GET /api/replay?scenario=&seed=&destination=&session=`: trả cả trận theo phút (`scenario`: `1–6` hoặc `11–15`, `seed`: `0–99999`, `destination`: `0–1`, `session`: 32 ký tự hex thường).
+- `GET /api/replay?scenario=&seed=&destination=&session=`: trả cả trận theo phút (`scenario`: `1–6` hoặc `11–15`, `seed`: `0–99999`, `destination`: `0–2`, `session`: 32 ký tự hex thường).
 - `GET /api/state` và `GET /api/routes`: cùng tham số và thêm `minute`.
 - `POST /api/reports` mặc định tắt (`NGAPMAP_ENABLE_REPORTS=0`), trả HTTP 403 và không ghi SQLite. Khi đó `/api/replay`, `/api/state` và `/api/routes` cũng bỏ qua SQLite.
-- Chỉ để thử cục bộ, đặt `$env:NGAPMAP_ENABLE_REPORTS="1"` trước khi khởi động máy chủ. JSON gồm `scenario`, `seed`, `minute`, `zone` (0–5), `flooded` (boolean), `session` và `device` (mỗi mã 32 ký tự hex thường). Phiếu có hiệu lực 15 phút mô phỏng trong từng phiên. Khi ghi, máy chủ dọn phiếu có dấu thời gian quá 24 giờ và giữ tối đa 5.000 dòng.
+- Chỉ để thử cục bộ, đặt `$env:NGAPMAP_ENABLE_REPORTS="1"` trước khi khởi động máy chủ. Chế độ này mở thêm **Phòng thử `QUORUM=2`** (`POST /api/rooms`, `POST /api/rooms/join` qua POST body, `GET /api/rooms/current`, `POST /api/rooms/leave`, cookie `HttpOnly`) và trường định tính `water_level` (`duoi_mat_ca`, `den_mat_ca`, `tren_mat_ca`, `chua_ro` — không quy đổi cm). SQLite dùng **4 bảng** (`session_reports`, `config_versions`, `forecast_logs` bất biến bằng 2 triggers, `admin_audit_logs`) với `PRAGMA foreign_keys=ON` và `PRAGMA user_version=1`.
+- **`/admin` cục bộ (F6–F7):** Mặc định trả HTTP **`404`** khi thiếu hoặc sai định dạng `NGAPMAP_ADMIN_PASSWORD_HASH`. Chỉ chạy cục bộ bằng lệnh:
+
+~~~powershell
+$env:NGAPMAP_ENABLE_REPORTS="1"
+$env:NGAPMAP_ADMIN_PASSWORD_HASH=(.\.venv\Scripts\python.exe -c "import app, getpass; print(app.hash_admin_password(getpass.getpass()))")
+.\.venv\Scripts\python.exe app.py
+~~~
+
+  Mở `http://127.0.0.1:8000/admin` (đăng nhập `admin` + mật khẩu vừa nhập). Các API ghi bắt buộc cookie `HttpOnly; SameSite=Strict`, `Origin` hợp lệ và header `X-CSRF-Token`. Bản công khai Render Free giữ `NGAPMAP_ENABLE_REPORTS="0"` và không đặt hash admin.
 - Khi đọc SQLite, `app.py` bỏ qua ngay phiếu đã quá 24 giờ, kể cả trước lần ghi tiếp theo. Dòng cũ có `created_at = 0` vẫn được đọc.
 - `GET /api/weather` trả thời tiết hiện tại và dự báo 48 giờ tại Bách Khoa. `weather.py` (`SOURCE_SKEW`) và `browserWeather()` cho phép giờ nguồn đi trước tối đa **5 phút**. Máy chủ đặt `old=true` nếu vượt dung sai này, giờ ghi cache nằm trong tương lai hoặc một trong hai mốc đã quá 2 giờ.
 - Khi `old=true`, máy chủ tải lại từ Open-Meteo dù cache dưới 10 phút. Trong lúc gọi mạng, máy chủ nhả khóa. Yêu cầu đồng thời nhận bản lưu với `fallback=true` hoặc chờ tối đa 6 giây nếu chưa có bản lưu. Nếu ghi hoặc đổi tên tệp cache gặp `OSError`, máy chủ vẫn trả dữ liệu mới hợp lệ với `fallback=false`.
@@ -141,7 +152,7 @@ Trận minh họa dùng **trận 29/5/2022** (`scenario = 11`, `seed = 30`), the
 
 ## Kiểm định trình duyệt (cho người phát triển)
 
-Sau khi sửa Nhóm A, `pytest -q` đạt **83 passed, 1 warning** (cảnh báo deprecation từ Starlette/AnyIO). **13/13 bộ Playwright đạt**. `mobile_upgrade.cjs` gồm **13 nhóm**. `layout.cjs` ghi nhận 0 lỗi trên 8 viewport từ `320×568` đến `1440×900`. `contrast.cjs` thực hiện **1.291 kiểm tra**, tỷ lệ tương phản thấp nhất `4.869:1`. Chưa đo trên mạng 4G hoặc điện thoại thật. Xem [phạm vi kiểm chứng](docs/BAN-GIAO.md#cập-nhật-sau-nâng-cấp-mobile-first).
+Sau khi hoàn tất Khối A & Khối B, `pytest -q` đạt **119 passed, 1 warning** (`6,87s`, cảnh báo deprecation từ Starlette/AnyIO). **15/16 lượt Playwright đạt** trên 3 cấu hình server tạm (`mobile_upgrade.cjs` 13/13, `layout.cjs`, `contrast.cjs`, `route.cjs`, `hanoi.cjs`, `history.cjs`, `story.cjs`, `study.cjs`, `offline.cjs`, `rooms.cjs` 2 lượt enabled 2 context & disabled, `admin.cjs` 2 lượt enabled & disabled `404`, `session.cjs`, `clock.cjs`). Riêng **`work/check.cjs` thất bại** (script v1 cũ kỳ vọng trang chủ mở thẳng chế độ mô phỏng); `tiles.cjs` và `keyboard.cjs` chưa chạy lại ở lượt kiểm thử này. Chưa đo trên mạng 4G hoặc điện thoại thật. Xem [phạm vi kiểm chứng](docs/BAN-GIAO.md#53-kết-quả-kiểm-thử-sau-khối-a--khối-b).
 
 Dùng Node.js, npm và Google Chrome. Từ `NgapMap/`, trỏ `NGAP_URL` tới máy chủ đang chạy với phản ánh tắt. Chạy `clock.cjs` sau các bài khác để tránh ảnh hưởng phép đo thời gian. `route.cjs` giả lập OSRM và Open-Meteo.
 

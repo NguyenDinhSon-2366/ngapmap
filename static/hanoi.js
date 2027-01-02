@@ -608,7 +608,7 @@ async function sources(index,street=''){
    add('h2','Nguồn và giới hạn')
    if(sourceData.historyLatest)add('p','Mốc ghi nhận mới nhất trong kho Hà Nội 2025–2026: '+displayDate(sourceData.historyLatest)+'.')
    add('p','Mưa trạm và khoảng giờ lấy từ bản tin. Mưa từng phút, độ sâu và sáu bộ tham số bể là giả định. Năm trận dùng khi hiệu chỉnh không chứng minh độ chính xác.')
-   if(!live)add('p','Mốc 10 cm dùng cho xe máy trong mô phỏng. Theo Sở Xây dựng Hà Nội (7/2026), ngập úng từ 30 cm và kéo dài quá 30 phút, dưới mức đó là dềnh nước.')
+   if(!live)add('p','Mốc 10 cm là quy ước của mô phỏng, không phải ngưỡng an toàn cho xe máy hay ô tô. Theo Sở Xây dựng Hà Nội (7/2026), ngập úng từ 30 cm và kéo dài quá 30 phút, dưới mức đó là dềnh nước.')
    box.append(link('https://baotintuc.vn/ha-noi-ghi-nhan-hon-10-diem-denh-nuoc-sau-tran-mua-rang-sang-post911433.html','Bản tin 25/7/2026'))
    add('p','Ngưỡng thành phố không áp dụng riêng từng phố. 10/9/2026 ghi nhận 41 mm, chưa rõ thời lượng, Minh Khai vẫn ngập.')
    add('p','Nền © OpenStreetMap contributors · ODbL · 27/12/2026. Tuyến OSRM ô tô từ cổng Bách Khoa, chưa tính ùn tắc. Điểm cách đỉnh tuyến tối đa 50 m được tính là đi qua.')

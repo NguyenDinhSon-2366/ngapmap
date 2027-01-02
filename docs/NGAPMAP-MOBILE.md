@@ -31,7 +31,7 @@
 - Khi tìm tuyến, OSRM nhận tọa độ A/B và Open-Meteo nhận tọa độ điểm đến. Nếu người dùng chọn lưu, tối đa 2 tuyến quen gồm cả tọa độ A/B được lưu cục bộ trong `localStorage` của trình duyệt này. Cả việc lấy đối tượng `localStorage` và `sessionStorage` lẫn đọc, ghi đều nằm trong `try/catch` để xử lý khi trình duyệt chặn lưu trữ.
 - Để hỗ trợ iOS Safari < 17.4 và WebView cũ, các hàm tương thích thay thế lời gọi trực tiếp `AbortSignal.any`, `AbortSignal.timeout`, `findLastIndex`, `.at()`, `Object.hasOwn`, `crypto.randomUUID` và `replaceAll`.
 
-Quản trị giữ ở **Nấc 0** (Git/CSV và `/api/health`), mặc định tắt phản ánh. Khi dữ liệu lõi hợp lệ, lỗi ở một trong 4 CSV phụ chỉ khiến `/api/health` trả `200 degraded`. Xem [quy tắc kiểm tra dữ liệu và xử lý cache thời tiết](BAN-GIAO.md#cập-nhật-sau-nâng-cấp-mobile-first).
+Ở bản 31/12/2026, quản trị giữ ở **Nấc 0** (Git/CSV và `/api/health`), mặc định tắt phản ánh; cập nhật 02/01/2027 bổ sung `/admin` nội bộ khóa HTTP `404` trên Render (xem mục 7). Khi dữ liệu lõi hợp lệ, lỗi ở một trong 4 CSV phụ chỉ khiến `/api/health` trả `200 degraded`. Xem [quy tắc kiểm tra dữ liệu và xử lý cache thời tiết](BAN-GIAO.md#cập-nhật-sau-nâng-cấp-mobile-first).
 
 **Kiểm chứng Nhóm A.** `pytest -q` đạt **83 passed, 1 warning** (cảnh báo deprecation từ Starlette/AnyIO). **13/13 bộ Playwright đạt**. `mobile_upgrade.cjs` gồm **13 nhóm**. `layout.cjs` ghi nhận 0 lỗi trên 8 viewport từ `320×568` đến `1440×900`. `contrast.cjs` thực hiện **1.291 kiểm tra**, tỷ lệ tương phản thấp nhất `4.869:1`. Chưa đo trên mạng 4G hoặc điện thoại thật. Chưa khảo sát người dùng ngoài đường.
 
@@ -250,3 +250,11 @@ Với P1.2, chỉ sử dụng nền GeoJSON do dự án chuẩn bị hoặc nhà
 | **P2.3 · Phân quyền và cảnh báo chính thức**. Chỉ khi có tổ chức vận hành. | Phân hệ quản trị, nhật ký kiểm toán, cấu hình thông báo và giao diện người nhận | Quyền theo địa bàn, tách soạn và duyệt, nguồn bắt buộc, giới hạn hiệu lực, thu hồi, diễn tập sự cố. Đo từ lúc xác nhận đến lúc nhận theo mục tiêu 60 giây của V4, không cam kết khi chưa kiểm chứng. | Dùng kênh thử và hai địa bàn giả lập. Thử gửi sai quyền, nhận trễ, hết hạn, thu hồi và mất mạng. Không phát tới công chúng. |
 
 **Nếu phải cắt phạm vi** — Hoàn thành P0, giữ demo cục bộ và công bố giới hạn dữ liệu. Hoãn tiếp nhận tin thật, tự động gửi cảnh báo, lưu tuyến quen, AI đọc ảnh và phân hệ độc lập. Tiêu chí phát hành cho người dân là họ hiểu đúng điều NgậpMap biết về địa điểm vừa chọn và nhận ra ngay điều còn chưa biết.
+
+## 7. Cập nhật đồng bộ sau Khối A & Khối B (02/01/2027)
+
+- **Trung thực phương tiện (G3):** Nhãn `10 cm` ở `static/hanoi.js` ghi rõ là quy ước mô phỏng (không phải ngưỡng an toàn xe máy/ô tô); nút Google Maps ở `static/index.html` ghi rõ `"Mở Google Maps (xe máy, tuyến có thể khác)"`.
+- **Phòng thử `QUORUM=2` trên mobile:** Khối `#roomPanel` và bộ chọn mức nước định tính `#voteLevelWrap` chỉ hiển thị khi `reportsEnabled === true` (ẩn hoàn toàn ở chế độ `Hiện tại` và bản công khai Render Free).
+- **F3 dừng ở nghiên cứu ngoại tuyến:** Do **F3 Gate 0 FAIL** trên holdout (`docs/study-v2/manifest.json`), không thêm bảng chờ giờ xuất phát trên giao diện mobile.
+- **`/admin` (F6–F7) tách riêng và khóa cứng:** Giao diện `static/admin.*` chỉ phục vụ cục bộ khi đặt `NGAPMAP_ADMIN_PASSWORD_HASH`; trên Render Free mọi route `/admin`, `/api/admin/*`, `POST /api/forecasts/issue` trả HTTP `404`.
+- **Trạng thái kiểm thử:** `pytest -q` **119 passed, 1 warning**; **15/16 lượt Playwright đạt** (riêng **`work/check.cjs` thất bại** vì là script v1 cũ kỳ vọng mặc định chế độ mô phỏng; `tiles.cjs` và `keyboard.cjs` chưa chạy lại ở lượt này). Chưa kiểm thử trên điện thoại thật/4G.

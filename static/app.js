@@ -21,7 +21,8 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.
 function el(tag,cls='',text=''){
  const node=document.createElement(tag);node.className=cls;node.textContent=text;return node
 }
-let resultError='',resultsLoaded=false,cfg,results=[],replay=null,data=null
+let resultError='',resultsLoaded=false,cfg,results=[],replay=null,data=null,roomState=null,roomPoll=null
+const waterLabels={chua_ro:'Chưa rõ',duoi_mat_ca:'Dưới mắt cá',den_mat_ca:'Đến mắt cá',tren_mat_ca:'Trên mắt cá'}
 let tab=readStorage('sessionStorage','tab')||'map',selected=null
 let request=0,controller=null,playing=false,speed=1,clock=0,previous=0,story=null,report=null
 const mobile=matchMedia('(max-width:920px)')
@@ -155,6 +156,113 @@ async function get(url,options){
 function failure(e){
  return e instanceof TypeError||!navigator.onLine?'Mất kết nối. Kiểm tra mạng và máy chủ.':'Máy chủ gặp lỗi. Hãy thử lại.'
 }
+const activeSession=()=>roomState&&roomState.inRoom?roomState.session:session
+function stopRoomPoll(){
+ if(roomPoll){clearInterval(roomPoll);roomPoll=null}
+}
+function startRoomPoll(){
+ stopRoomPoll()
+ if(!cfg||!cfg.reportsEnabled||!roomState||!roomState.inRoom)return
+ roomPoll=setInterval(()=>{
+  if(document.hidden||playing||controller||report?.busy||story||live||!roomState||!roomState.inRoom)return
+  if(replay&&data)load(replay.scenario,replay.seed,data.minute,false,true)
+  refreshRoom(true)
+ },5000)
+}
+function renderRoom(){
+ const show=Boolean(cfg&&cfg.reportsEnabled)
+ $('roomPanel').hidden=!show
+ $('voteLevelWrap').hidden=!(show&&!live)
+ if(!show){stopRoomPoll();return}
+ const inRoom=Boolean(roomState&&roomState.inRoom)
+ $('roomIdle').hidden=inRoom
+ $('roomActive').hidden=!inRoom
+ $('roomBadge').textContent=inRoom?roomState.memberCount+'/'+roomState.maxMembers+' thiết bị':'Chưa vào phòng'
+ if(!inRoom){
+  $('roomInviteRow').hidden=true
+  stopRoomPoll()
+  return
+ }
+ const expires=new Date(roomState.roomExpiresAt*1000).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})
+ $('roomSummary').textContent='Phòng '+roomState.roomId+' · '+roomState.memberCount+' mã thiết bị trong phòng thử · Bạn: '+roomState.memberDevice+' · Kịch bản '+roomState.scenario+' · seed '+roomState.seed+' · hết hạn '+expires
+ if(roomState.inviteCode){
+  $('roomInviteCode').textContent=roomState.inviteCode
+  $('roomInviteRow').hidden=false
+ }else{
+  $('roomInviteRow').hidden=true
+ }
+ startRoomPoll()
+}
+async function refreshRoom(silent=false){
+ if(!cfg||!cfg.reportsEnabled)return
+ try{
+  roomState=await get('/api/rooms/current')
+  renderRoom()
+ }catch(e){
+  if(!silent)$('roomStatus').textContent='Chưa kiểm tra được phòng thử. '+failure(e)
+ }
+}
+async function createRoom(){
+ if(!cfg||!cfg.reportsEnabled)return
+ $('roomStatus').textContent='Đang tạo phòng thử…'
+ try{
+  const body={scenario:replay?replay.scenario:cfg.storyScenario,seed:replay?replay.seed:cfg.storySeed,minute:data?data.minute:cfg.minute}
+  roomState=await get('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  $('roomStatus').textContent='Đã tạo phòng thử. Gửi mã mời cho người cùng kiểm thử.'
+  renderRoom()
+  await load(roomState.scenario,roomState.seed,roomState.minute)
+ }catch(e){
+  $('roomStatus').textContent='Chưa tạo được phòng thử. '+failure(e)
+ }
+}
+async function joinRoom(e){
+ e.preventDefault()
+ if(!cfg||!cfg.reportsEnabled)return
+ const inviteCode=$('roomCodeInput').value.trim()
+ if(!inviteCode){$('roomStatus').textContent='Hãy nhập mã mời phòng thử.';return}
+ $('roomStatus').textContent='Đang vào phòng thử…'
+ try{
+  roomState=await get('/api/rooms/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({inviteCode})})
+  $('roomCodeInput').value=''
+  $('roomStatus').textContent='Đã vào phòng thử.'
+  renderRoom()
+  live=false;syncMode()
+  await load(roomState.scenario,roomState.seed,roomState.minute)
+ }catch(err){
+  const code=err&&err.message
+  $('roomStatus').textContent=code==='404'?'Mã mời không hợp lệ hoặc đã hết hạn.':code==='409'?'Phòng thử đã đầy (tối đa 10 thiết bị).':'Chưa vào được phòng thử. '+failure(err)
+ }
+}
+async function leaveRoom(){
+ if(!cfg||!cfg.reportsEnabled)return
+ try{
+  await get('/api/rooms/leave',{method:'POST'})
+  roomState={inRoom:false}
+  $('roomStatus').textContent='Đã rời phòng thử.'
+  renderRoom()
+  if(replay)await load(replay.scenario,replay.seed,data?data.minute:0)
+ }catch(e){
+  $('roomStatus').textContent='Chưa rời được phòng thử. '+failure(e)
+ }
+}
+$('roomCreate').onclick=createRoom
+$('roomJoinForm').onsubmit=joinRoom
+$('roomLeave').onclick=leaveRoom
+$('roomRefresh').onclick=()=>refreshRoom(false)
+$('roomOpenMap').onclick=()=>{
+ if(!roomState||!roomState.inRoom)return
+ live=false;syncMode();view('map')
+ load(roomState.scenario,roomState.seed,data?data.minute:roomState.minute)
+}
+$('roomCopy').onclick=async()=>{
+ const code=$('roomInviteCode').textContent
+ try{
+  await navigator.clipboard.writeText(code)
+  $('roomStatus').textContent='Đã sao chép mã mời.'
+ }catch{
+  $('roomStatus').textContent='Không sao chép tự động được, hãy chép thủ công mã: '+code
+ }
+}
 let lastSend=0
 async function send(i,flooded,retry=false){
  if(!cfg?.reportsEnabled||report?.busy||story||!replay||controller)return
@@ -162,7 +270,8 @@ async function send(i,flooded,retry=false){
   if(Date.now()-lastSend<650)return
   lastSend=Date.now()
   play(false)
-  report={payload:{session,device,scenario:replay.scenario,seed:replay.seed,minute:data.minute,zone:i,flooded}}
+  const level=flooded?($('voteLevel').value||'chua_ro'):null
+  report={payload:{session:activeSession(),device,scenario:replay.scenario,seed:replay.seed,minute:data.minute,zone:i,flooded,...(level?{water_level:level}:{})}}
  }
  const current=report
  current.busy=true
@@ -173,12 +282,12 @@ async function send(i,flooded,retry=false){
   await get('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(current.payload)})
   if(report!==current)return
   report=null
-  message('saved','Đã lưu phiếu thử trong phiên tại '+data.zones[i].name+' · phút '+current.payload.minute)
+  message('saved','Đã lưu phiếu thử '+(roomState&&roomState.inRoom?'trong phòng thử':'trong phiên')+' tại '+data.zones[i].name+' · phút '+current.payload.minute)
   await load(replay.scenario,replay.seed,data.minute)
  }catch(e){
   if(report!==current)return
   current.busy=false;$('play').disabled=false;render()
-  const err=e&&e.message==='403'?'Chức năng gửi phiếu thử đang tắt trên máy chủ.':failure(e)
+  const err=e&&e.message==='403'?'Chức năng gửi phiếu thử đang tắt hoặc bạn không thuộc phòng thử này.':failure(e)
   message('report','Chưa gửi được. '+err,e&&e.message==='403'?undefined:()=>send(i,flooded,true))
  }
 }
@@ -223,7 +332,9 @@ function renderZone(card,z,i){
  node('.badge').hidden=wet
  node('.badge').textContent=z.risk<0?'Chưa rõ':'Nguy cơ '+cfg.levels[z.risk].toLowerCase()
  node('.trend').textContent=z.trend+' · '+(z.minute==null?'Chưa có số đo':'Cập nhật phút '+z.minute)
- node('.quality').textContent=[z.data!=='Bình thường'?z.data:'',z.low?'Tin cậy thấp':'',z.votes===1?'1 phiếu thử · 1/2 thiết bị':z.votes?z.votes+' phiếu thử':''].filter(Boolean).join(' · ')
+ const voteText=z.votes===1?'1 phiếu thử · 1/2 thiết bị':z.votes?(roomState&&roomState.inRoom?z.votes+' mã thiết bị trong phòng thử':z.votes+' phiếu thử'):''
+ const levelText=z.waterLevels&&z.waterLevels.length?'Mức nước: '+z.waterLevels.map(k=>waterLabels[k]||k).join(', '):''
+ node('.quality').textContent=[z.data!=='Bình thường'?z.data:'',z.low?'Tin cậy thấp':'',voteText,levelText].filter(Boolean).join(' · ')
  const scale=Math.max(cfg.flood*2,Math.ceil(z.depth/10)*10)
  node('.liquid').classList.toggle('above',z.depth>=cfg.flood)
  node('.liquid').style.height=(z.depth??0)/scale*100+'%'
@@ -333,6 +444,7 @@ function syncMode(){
   $('scenario').value=event?1:replay.scenario
   $('destination').value=replay.destination
  }
+ if(cfg)$('voteLevelWrap').hidden=!(cfg.reportsEnabled&&!live)
  $('weather').hidden=!(live&&tab==='map')
  $('modeText').textContent=live?'':event?'Học thuật · Độ sâu là mô phỏng':'Học thuật · 6 kịch bản giả định'
  $('fact').replaceChildren()
@@ -551,7 +663,7 @@ function startDemo(){
 }
 $('demo').onclick=startDemo
 $('simRetry').onclick=()=>ensureAcademicLoaded()
-async function load(scenario,seed,minute=0,demo=false){
+async function load(scenario,seed,minute=0,demo=false,silent=false){
  const id=++request
  play(false)
  if(controller)controller.abort()
@@ -559,12 +671,12 @@ async function load(scenario,seed,minute=0,demo=false){
  $('play').disabled=true
  $('simStatus').hidden=true
  const retry=()=>load(scenario,seed,minute,demo)
- message('load','Đang tải trận mưa mô phỏng…')
+ if(!silent)message('load','Đang tải trận mưa mô phỏng…')
  message('report');report=null
  $('geo').setAttribute('aria-busy','true')
  $('sim').setAttribute('aria-busy','true')
  try{
-  const params=new URLSearchParams({scenario,seed,destination:demo?0:+$('destination').value,session:demo?uid():session})
+  const params=new URLSearchParams({scenario,seed,destination:demo?0:+$('destination').value,session:demo?uid():activeSession()})
   const next=await get('/api/replay?'+params,{signal:controller.signal})
   if(id!==request)return
   if(demo&&next.story.length!==6)throw Error('story')
@@ -669,6 +781,8 @@ async function start(){
   $('focus').replaceChildren(...shortNames.map((n,i)=>new Option(n,i)))
   $('focus').value=2
   initMap()
+  renderRoom()
+  if(cfg.reportsEnabled)await refreshRoom(true)
   if(forceDemo){
    live=true
    tab='map'

@@ -1,0 +1,421 @@
+{
+  "baseline": "972142a",
+  "generated_at_utc": "2027-01-02T05:36:52.654566+00:00",
+  "files": [
+    "rq3.csv",
+    "departures.csv",
+    "i5-errors.csv",
+    "confidence.csv",
+    "manifest.json"
+  ],
+  "config": {
+    "TANKS": [
+      [
+        0.9,
+        7,
+        0.48,
+        0.64
+      ],
+      [
+        0.86,
+        10,
+        0.5,
+        0.65
+      ],
+      [
+        0.88,
+        10,
+        0.48,
+        0.66
+      ],
+      [
+        0.79,
+        15,
+        0.6,
+        0.53
+      ],
+      [
+        0.83,
+        12,
+        0.54,
+        0.58
+      ],
+      [
+        0.81,
+        14,
+        0.55,
+        0.55
+      ]
+    ],
+    "CUTS": [
+      0.8,
+      1
+    ],
+    "POINTS": [
+      0.1,
+      0.4,
+      0.8
+    ],
+    "PENALTY": 20,
+    "FLOOD": 10,
+    "CLEAR": 15,
+    "TREND": 0.25,
+    "QUORUM": 2,
+    "WINDOW": 30,
+    "MEAN": 5,
+    "H": 15,
+    "TRAIN": 20,
+    "TOTAL": 100,
+    "H_exp": 30,
+    "windows": {
+      "15": [
+        0,
+        5,
+        10
+      ],
+      "30": [
+        0,
+        5,
+        10,
+        15
+      ]
+    },
+    "penalties": [
+      5,
+      10,
+      20,
+      30,
+      60
+    ],
+    "horizons": [
+      5,
+      10,
+      15,
+      30
+    ],
+    "seeds": {
+      "dev": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "holdout": [
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109
+      ]
+    },
+    "bootstrap": 1000,
+    "rng_seed": 42,
+    "min_wait_rate": 0.05,
+    "ci": 0.95
+  },
+  "summary": {
+    "dev": {
+      "official": {
+        "requests": 769277,
+        "recheck_while_flooded": 44429,
+        "eligible_paired": 681650,
+        "choose_wait_gt0": 353,
+        "expected_win": 353,
+        "actual_sim_win": 0,
+        "actual_sim_loss": 25,
+        "flooded_w0": 2805,
+        "flooded_selected": 2830,
+        "skipped": 87627,
+        "wait_gt0_rate": 0.0005178610723978581,
+        "flood_rate_w0": 0.00411501503704247,
+        "flood_rate_selected": 0.004151690750385095,
+        "ci": {
+          "split": "dev",
+          "scenario": "all",
+          "destination": "all",
+          "metric": "F3",
+          "comparison": "W0-selected",
+          "horizon": 15,
+          "label": "official",
+          "paired": 681650,
+          "wait_gt0_rate": 0.0005178610723978581,
+          "mean_diff": -3.498962047295371e-05,
+          "ci_low": -6.0935856275905336e-05,
+          "ci_high": -1.4618933373896864e-05,
+          "gate0_pass": null
+        }
+      },
+      "experimental": {
+        "requests": 769277,
+        "recheck_while_flooded": 49924,
+        "eligible_paired": 681650,
+        "choose_wait_gt0": 353,
+        "expected_win": 353,
+        "actual_sim_win": 0,
+        "actual_sim_loss": 25,
+        "flooded_w0": 2805,
+        "flooded_selected": 2830,
+        "skipped": 87627,
+        "wait_gt0_rate": 0.0005178610723978581,
+        "flood_rate_w0": 0.00411501503704247,
+        "flood_rate_selected": 0.004151690750385095,
+        "ci": {
+          "split": "dev",
+          "scenario": "all",
+          "destination": "all",
+          "metric": "F3",
+          "comparison": "W0-selected",
+          "horizon": 30,
+          "label": "experimental",
+          "paired": 681650,
+          "wait_gt0_rate": 0.0005178610723978581,
+          "mean_diff": -3.498962047295371e-05,
+          "ci_low": -6.0935856275905336e-05,
+          "ci_high": -1.4618933373896864e-05,
+          "gate0_pass": null
+        }
+      },
+      "rq3_dest2": {
+        "A": {
+          "requests": 256129,
+          "suggestions": 256129,
+          "scorable": 256129,
+          "flooded": 5848,
+          "flood_rate": 0.022832244689199584,
+          "minutes": 5.810000000000337,
+          "abstention": 0.0,
+          "paired": 235958,
+          "paired_flooded": 59,
+          "paired_rate": 0.00025004449944481644
+        },
+        "B": {
+          "requests": 256129,
+          "suggestions": 247957,
+          "scorable": 247957,
+          "flooded": 333,
+          "flood_rate": 0.0013429747899837473,
+          "minutes": 5.810000000000305,
+          "abstention": 0.03190579746924401,
+          "paired": 235958,
+          "paired_flooded": 59,
+          "paired_rate": 0.00025004449944481644
+        },
+        "C": {
+          "requests": 256129,
+          "suggestions": 246407,
+          "scorable": 246407,
+          "flooded": 390,
+          "flood_rate": 0.0015827472433818845,
+          "minutes": 5.810000000000297,
+          "abstention": 0.03795743551101203,
+          "paired": 235958,
+          "paired_flooded": 88,
+          "paired_rate": 0.00037294772798548894
+        },
+        "D": {
+          "requests": 256129,
+          "suggestions": 235958,
+          "scorable": 235958,
+          "flooded": 88,
+          "flood_rate": 0.00037294772798548894,
+          "minutes": 5.810000000000254,
+          "abstention": 0.07875328447774364,
+          "paired": 235958,
+          "paired_flooded": 88,
+          "paired_rate": 0.00037294772798548894
+        }
+      },
+      "i5": {
+        "5": {
+          "label": "official",
+          "n": 7482140,
+          "mae": 0.5779737987186186,
+          "bias": 0.001473866238749667,
+          "rmse": 1.8503986238876065
+        },
+        "10": {
+          "label": "official",
+          "n": 7340318,
+          "mae": 1.4177782150604312,
+          "bias": 0.08664045080685534,
+          "rmse": 4.170910722187562
+        },
+        "15": {
+          "label": "official",
+          "n": 7198469,
+          "mae": 2.3273620459584565,
+          "bias": 0.3127628307540056,
+          "rmse": 6.488303361645617
+        },
+        "30": {
+          "label": "experimental",
+          "n": 6772903,
+          "mae": 4.799945037556976,
+          "bias": 1.583413828806615,
+          "rmse": 12.773709778680006
+        }
+      }
+    },
+    "holdout": {
+      "official": {
+        "requests": 765743,
+        "recheck_while_flooded": 45465,
+        "eligible_paired": 676751,
+        "choose_wait_gt0": 346,
+        "expected_win": 346,
+        "actual_sim_win": 1,
+        "actual_sim_loss": 32,
+        "flooded_w0": 2835,
+        "flooded_selected": 2866,
+        "skipped": 88992,
+        "wait_gt0_rate": 0.0005112663298613522,
+        "flood_rate_w0": 0.004189133078488247,
+        "flood_rate_selected": 0.0042349401774064615,
+        "ci": {
+          "split": "holdout",
+          "scenario": "all",
+          "destination": "all",
+          "metric": "F3",
+          "comparison": "W0-selected",
+          "horizon": 15,
+          "label": "official",
+          "paired": 676751,
+          "wait_gt0_rate": 0.0005112663298613522,
+          "mean_diff": -4.5201417696700324e-05,
+          "ci_low": -6.733484581353568e-05,
+          "ci_high": -2.3775245404345254e-05,
+          "gate0_pass": false
+        }
+      },
+      "experimental": {
+        "requests": 765743,
+        "recheck_while_flooded": 50840,
+        "eligible_paired": 676751,
+        "choose_wait_gt0": 346,
+        "expected_win": 346,
+        "actual_sim_win": 1,
+        "actual_sim_loss": 32,
+        "flooded_w0": 2835,
+        "flooded_selected": 2866,
+        "skipped": 88992,
+        "wait_gt0_rate": 0.0005112663298613522,
+        "flood_rate_w0": 0.004189133078488247,
+        "flood_rate_selected": 0.0042349401774064615,
+        "ci": {
+          "split": "holdout",
+          "scenario": "all",
+          "destination": "all",
+          "metric": "F3",
+          "comparison": "W0-selected",
+          "horizon": 30,
+          "label": "experimental",
+          "paired": 676751,
+          "wait_gt0_rate": 0.0005112663298613522,
+          "mean_diff": -4.5201417696700324e-05,
+          "ci_low": -6.733484581353568e-05,
+          "ci_high": -2.3775245404345254e-05,
+          "gate0_pass": null
+        }
+      },
+      "rq3_dest2": {
+        "A": {
+          "requests": 254951,
+          "suggestions": 254951,
+          "scorable": 254951,
+          "flooded": 6001,
+          "flood_rate": 0.023537856293954523,
+          "minutes": 5.810000000000329,
+          "abstention": 0.0,
+          "paired": 233165,
+          "paired_flooded": 60,
+          "paired_rate": 0.0002573285012759205
+        },
+        "B": {
+          "requests": 254951,
+          "suggestions": 246668,
+          "scorable": 246668,
+          "flooded": 353,
+          "flood_rate": 0.0014310733455494835,
+          "minutes": 5.810000000000298,
+          "abstention": 0.032488595847829586,
+          "paired": 233165,
+          "paired_flooded": 60,
+          "paired_rate": 0.0002573285012759205
+        },
+        "C": {
+          "requests": 254951,
+          "suggestions": 245067,
+          "scorable": 245067,
+          "flooded": 396,
+          "flood_rate": 0.0016158846356302563,
+          "minutes": 5.810000000000292,
+          "abstention": 0.0387682338959251,
+          "paired": 233165,
+          "paired_flooded": 85,
+          "paired_rate": 0.00036454871014088736
+        },
+        "D": {
+          "requests": 254951,
+          "suggestions": 233165,
+          "scorable": 233165,
+          "flooded": 85,
+          "flood_rate": 0.00036454871014088736,
+          "minutes": 5.810000000000239,
+          "abstention": 0.08545171425097371,
+          "paired": 233165,
+          "paired_flooded": 85,
+          "paired_rate": 0.00036454871014088736
+        }
+      },
+      "i5": {
+        "5": {
+          "label": "official",
+          "n": 7448455,
+          "mae": 0.5742741504815848,
+          "bias": 0.0019355755023334612,
+          "rmse": 1.8379016115744227
+        },
+        "10": {
+          "label": "official",
+          "n": 7306566,
+          "mae": 1.4077783692538166,
+          "bias": 0.08617773673065751,
+          "rmse": 4.14623152297423
+        },
+        "15": {
+          "label": "official",
+          "n": 7164706,
+          "mae": 2.3126193653616602,
+          "bias": 0.30978511783045715,
+          "rmse": 6.456090559284355
+        },
+        "30": {
+          "label": "experimental",
+          "n": 6739194,
+          "mae": 4.798306435890407,
+          "bias": 1.5687443498150688,
+          "rmse": 12.72308950311395
+        }
+      }
+    }
+  },
+  "f3_gate0_pass": false,
+  "notes": [
+    "F1 = M1 − M0. RQ3 = tỷ lệ gặp ngập của C/D trừ A/B trên từng cặp cùng lượt.",
+    "paired_rate trong rq3.csv dùng lượt chấm được của cả A/B/C/D. Ô trống là không xác định.",
+    "F3 = tỷ lệ gặp ngập W=0 trừ phương án chọn. Chỉ xét Gate 0 trên holdout chính thức gộp.",
+    "recheck_while_flooded đếm mỗi yêu cầu một lần nếu có nhánh cần kiểm tra lại ở bất kỳ W.",
+    "I5 tính theo mm trên từng vùng và phút có số đo mưa hữu hạn. H=30 là experimental."
+  ]
+}

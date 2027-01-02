@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>NgậpMap · Quản trị nội bộ (F6–F7)</title>
+ <link rel="stylesheet" href="/static/admin.css?v=20270102">
+</head>
+<body>
+ <header class="topbar">
+  <div class="brand">
+   <strong>NgậpMap</strong>
+   <span class="tag">Quản trị nội bộ · F6–F7</span>
+  </div>
+  <div id="sessionBar" hidden>
+   <span id="adminUser"></span>
+   <button type="button" id="logoutBtn">Đăng xuất</button>
+  </div>
+ </header>
+
+ <main>
+  <section id="loginView" class="card login-card">
+   <h1>Đăng nhập quản trị</h1>
+   <p class="muted">Chỉ dùng cục bộ để kiểm tra sức khỏe nguồn, duyệt phản ánh phòng thử, quản lý cấu hình thử nghiệm và ghi nhật ký dự báo F7. Không thay đổi CSV gốc hay dữ liệu công khai.</p>
+   <form id="loginForm" autocomplete="off">
+    <label for="username">Tài khoản</label>
+    <input id="username" name="username" type="text" required autocomplete="username" value="admin">
+    <label for="password">Mật khẩu</label>
+    <input id="password" name="password" type="password" required autocomplete="current-password">
+    <button type="submit" id="loginBtn" class="primary">Đăng nhập</button>
+   </form>
+   <p id="loginStatus" class="status" role="status"></p>
+  </section>
+
+  <section id="adminApp" hidden>
+   <div class="tabs" role="tablist" aria-label="Chức năng quản trị">
+    <button type="button" data-panel="overview" aria-selected="true">Tổng quan</button>
+    <button type="button" data-panel="reports" aria-selected="false">Duyệt phản ánh</button>
+    <button type="button" data-panel="configs" aria-selected="false">Cấu hình thử</button>
+    <button type="button" data-panel="forecasts" aria-selected="false">Nhật ký dự báo (F7)</button>
+    <button type="button" data-panel="audit" aria-selected="false">Audit log</button>
+   </div>
+   <p id="globalStatus" class="status" role="status"></p>
+
+   <section id="panel-overview" class="card">
+    <div class="head">
+     <h2>Tổng quan hệ thống</h2>
+     <button type="button" id="refreshOverview">Làm mới</button>
+    </div>
+    <div id="overviewGrid" class="grid"></div>
+   </section>
+
+   <section id="panel-reports" class="card" hidden>
+    <div class="head">
+     <h2>Duyệt phản ánh phòng thử</h2>
+     <div class="row">
+      <label for="reportFilter" class="sr-only">Lọc trạng thái</label>
+      <select id="reportFilter">
+       <option value="">Tất cả trạng thái</option>
+       <option value="pending">Chờ duyệt</option>
+       <option value="verified">Đã xác nhận</option>
+       <option value="rejected">Từ chối</option>
+      </select>
+      <button type="button" id="refreshReports">Tải lại</button>
+     </div>
+    </div>
+    <div class="table-wrap" id="reportsTable"></div>
+   </section>
+
+   <section id="panel-configs" class="card" hidden>
+    <div class="head">
+     <h2>Phiên bản cấu hình thử nghiệm</h2>
+     <button type="button" id="refreshConfigs">Tải lại</button>
+    </div>
+    <form id="configForm" class="subform" autocomplete="off">
+     <div class="fields">
+      <label>Loại
+       <select id="cfgKind">
+        <option value="threshold">Ngưỡng (threshold)</option>
+        <option value="point">Điểm (point)</option>
+        <option value="station">Trạm (station)</option>
+       </select>
+      </label>
+      <label>Khóa đối tượng
+       <input id="cfgKey" type="text" required placeholder="vd: zone-0">
+      </label>
+      <label>Lý do
+       <input id="cfgReason" type="text" maxlength="300" placeholder="Ghi chú thay đổi">
+      </label>
+     </div>
+     <label for="cfgPayload">Payload JSON (≤ 4096 byte)</label>
+     <textarea id="cfgPayload" rows="3" required>{"note":"test"}</textarea>
+     <button type="submit" class="primary">Tạo phiên bản mới</button>
+    </form>
+    <div class="table-wrap" id="configsTable"></div>
+   </section>
+
+   <section id="panel-forecasts" class="card" hidden>
+    <div class="head">
+     <h2>Nhật ký dự báo bất biến (F7)</h2>
+     <div class="row">
+      <a id="exportCsv" class="btn" href="/api/admin/forecasts?format=csv&limit=100">Xuất CSV</a>
+      <a id="exportJson" class="btn" href="/api/admin/forecasts?format=json&limit=100" target="_blank" rel="noopener">Xem JSON</a>
+      <button type="button" id="refreshForecasts">Tải lại</button>
+     </div>
+    </div>
+    <form id="forecastForm" class="subform" autocomplete="off">
+     <div class="fields">
+      <label>Kịch bản <input id="fcScenario" type="number" value="1" required></label>
+      <label>Seed <input id="fcSeed" type="number" value="0" min="0" required></label>
+      <label>Phút <input id="fcMinute" type="number" value="40" min="0" required></label>
+      <label>Vùng (0–5) <input id="fcZone" type="number" value="0" min="0" max="5" required></label>
+      <label>Chân trời
+       <select id="fcHorizon">
+        <option value="15">15 phút (chính thức)</option>
+        <option value="30">30 phút (thử nghiệm)</option>
+       </select>
+      </label>
+      <label>ID cấu hình (tuỳ chọn) <input id="fcConfigId" type="number" min="1"></label>
+      <label>Lý do <input id="fcReason" type="text" maxlength="300" placeholder="Ghi bản tin thử"></label>
+     </div>
+     <button type="submit" class="primary">Phát hành &amp; ghi bất biến</button>
+    </form>
+    <div class="table-wrap" id="forecastsTable"></div>
+   </section>
+
+   <section id="panel-audit" class="card" hidden>
+    <div class="head">
+     <h2>Nhật ký thao tác quản trị (Audit log)</h2>
+     <button type="button" id="refreshAudit">Tải lại</button>
+    </div>
+    <div class="table-wrap" id="auditTable"></div>
+   </section>
+  </section>
+ </main>
+ <script src="/static/admin.js?v=20270102"></script>
+</body>
+</html>

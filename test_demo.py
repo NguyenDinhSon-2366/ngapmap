@@ -181,7 +181,8 @@ def test_report_expiry_on_read(tmp_path,monkeypatch):
     monkeypatch.setattr(app.time,'time',lambda: c.REPORT_RETENTION_SECONDS+100)
     session='a'*32
     with app.database() as db, db:
-        db.executemany('INSERT INTO session_reports VALUES (?,1,0,0,?,?,1,?)',
+        db.executemany('''INSERT INTO session_reports
+                       (session,scenario,seed,minute,zone,device,flooded,created_at) VALUES (?,1,0,0,?,?,1,?)''',
                        [(session,0,'expired',99),(session,1,'boundary',100),(session,2,'legacy',0)])
     zones=app.frames_for(1,0,session,0)[0]['zones']
     assert [z['votes'] for z in zones[:3]]==[0,1,1]

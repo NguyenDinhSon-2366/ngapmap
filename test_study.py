@@ -62,3 +62,22 @@ def test_published_summary():
                 assert len(rows)==c.SEEDS
                 np.testing.assert_allclose(published[str(sc)][key][i],
                     [np.mean([float(r[k]) for r in rows]) for k in ('precision','recall','f1')])
+
+
+def test_baseline_destinations():
+    import hashlib
+    import json
+    baseline=json.dumps(c.DESTINATIONS[:2],ensure_ascii=False).encode('utf8')
+    assert hashlib.sha256(baseline).hexdigest()=='5d09d9b2a1dd722f53d7de96dfbf13bfe04adf074d6ee2e8b35906288a6b4699'
+    assert (c.ROOT/'data/routes.json').read_bytes().startswith(baseline[:-1]+b', ')
+
+
+def test_strategy_d_abstains_without_switching():
+    paths=c.DESTINATIONS[2]['paths']
+    zones=[dict(data='Bình thường',state='Chưa ghi nhận',indices=[.1]*15) for _ in c.ZONES]
+    assert study.strategy_d(m.choose(zones,paths))==0
+    zones[3]['indices'][-1]=1
+    choice=m.choose(zones,paths)
+    assert choice['best']==0 and not choice['routes'][1]['high']
+    assert study.strategy_d(choice) is None
+    assert study.encounter(0,0,np.zeros((6,15)),c.DESTINATIONS[1]['paths']) is None

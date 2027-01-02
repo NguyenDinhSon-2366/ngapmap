@@ -34,7 +34,7 @@ Phản hồi `GET /api/health` có bốn trường cấp cao nhất.
 | `weatherCache` | `present` và `stale` là boolean. `ageSeconds` là số giây hoặc `null`. Cache thiếu hoặc cũ làm trạng thái thành `degraded` khi dữ liệu lõi tốt. |
 | `reports` | `enabled` là boolean. `dbReadable` là `true`, `false` hoặc `null` nếu chưa có tệp. SQLite không đọc được chỉ gây `degraded` khi bật phản ánh. |
 
-Quản trị ở **Nấc 0** (Git/CSV và `/api/health`). Chỉ triển khai **Nấc 1a** (`/admin` nội bộ và nhật ký dự báo F7) nếu hội đồng yêu cầu.
+Quản trị ở bản 31/12/2026 giữ ở **Nấc 0** (Git/CSV và `/api/health`); cập nhật **02/01/2027 (Khối B)** đã bổ sung `/admin` nội bộ và nhật ký dự báo F7 (xem [Mục 5.2](#52-khối-b--phòng-thử-quorum2-sqlite-4-bảng--admin-cục-bộ-gate-g2-pass)), vẫn khóa HTTP `404` trên bản công khai Render Free.
 
 ### Kết quả kiểm chứng Mobile-First trước U1–U8
 
@@ -150,7 +150,7 @@ Trong **Hiện tại**, Bách Khoa dùng `/api/weather` và có thể gọi Open
 | 5 | 43,76% / 52,00% / 49,50% | 18,50% | 0,43% / 0,43% | 0,43% / 0,43% / 0,43% | 21,41% / 21,41% |
 | 6 | 21,71% / 32,43% / 29,24% | 7,74% | 0,16% / 0,16% | 0,16% / 0,16% / 0,16% | 15,51% / 29,74% |
 
-- **B2**: M1 tăng F1 rõ so với M0 ở cả 6 kịch bản; M2 thấp hơn M1 ở kịch bản 2, 3, 5 và 6, chỉ nhỉnh nhẹ ở kịch bản 1 (+0,16%) và kịch bản 4 (+0,84%).
+- **B2**: So với M0, khoảng tin cậy bootstrap 95% ghép cặp theo seed của `M1 − M0` F1 trên `docs/study-v2/confidence.csv` cho thấy ở kịch bản 1, 3, 4, 5, 6 cả dev và holdout đều dương hoàn toàn; riêng **kịch bản 2 (kiểm chứng âm, cùng bể)**, **dev** đạt `+0,0102` (CI `[0,0008; 0,0242]`, không chứa 0) còn **holdout** đạt `+0,0013` (CI `[−0,0054; 0,0058]`, chứa 0). M2 thấp hơn M1 ở kịch bản 2, 3, 5 và 6, chỉ nhỉnh nhẹ ở kịch bản 1 (+0,16%) và kịch bản 4 (+0,84%).
 - **RQ3**: Với điểm đến mặc định **Thanh Nhàn**, chỉ có 1 tuyến đi qua điểm theo dõi (`Qua Bạch Mai`, 3,95 phút) và 1 tuyến không có điểm theo dõi (`Qua Trần Khát Chân`, 6,38 phút). Sau khi sửa lỗi không cho phép đề xuất tuyến thiếu dữ liệu ngập, cả "Tránh ngập hiện tại" và "NgậpMap" đều từ chối đề xuất (`Bỏ qua` 6,25%–29,74%) khi `Qua Bạch Mai` đang ngập hoặc thiếu dữ liệu, nên trên các lượt có đề xuất (`Cùng lượt`), cả ba chiến lược đều chọn `Qua Bạch Mai` và có tỷ lệ gặp ngập bằng nhau (`0,16%–0,43%`).
 
 ## 3. Phân loại nguồn dữ liệu và giả định
@@ -164,7 +164,7 @@ Trong **Hiện tại**, Bách Khoa dùng `/api/weather` và có thể gọi Open
 | Điều kiện hiệu chỉnh 10/7/2026 | Bản tin ghi 47,6 mm / 75 phút, không nêu điểm ngập ở Hai Bà Trưng | **Giả định** ngã năm Bà Triệu không ngập (vì bài báo không nhắc tới) |
 | Tuyến đường OSRM | Hình học và thời gian lái ô tô từ OSRM (`data/osrm0.json`, `osrm17.json`) | Chưa tính kẹt xe, không phải tốc độ xe máy; bán kính ghép điểm 50 m |
 | Thời tiết "Hiện tại" | Open-Meteo Forecast API (cache 10 phút) | Mô hình cấp khu vực, thường thấp hơn trạm đo khi mưa rất lớn |
-| Mốc ngập & điểm phạt | Mốc "ngập úng" 30 cm / >30 phút của Sở Xây dựng Hà Nội (7/2026) chỉ dùng để đối chiếu | Mốc 10 cm xe máy, điểm nguy cơ `0,1 / 0,4 / 0,8`, hệ số phạt `20` đều là giả định |
+| Mốc ngập & điểm phạt | Mốc "ngập úng" 30 cm / >30 phút của Sở Xây dựng Hà Nội (7/2026) chỉ dùng để đối chiếu | Mốc 10 cm quy ước mô phỏng (không phải ngưỡng an toàn cho xe máy hay ô tô), điểm nguy cơ `0,1 / 0,4 / 0,8`, hệ số phạt `20` đều là giả định |
 
 ## 4. Phần chưa kiểm chứng
 
@@ -172,3 +172,37 @@ Trong **Hiện tại**, Bách Khoa dùng `/api/weather` và có thể gọi Open
 - Mô hình hai bể chưa được kiểm chứng với mưa cực lớn (như trận 30/9/2025 ghi 420 mm, mô phỏng ra tới ~129 cm và tổng mưa giữa các nguồn báo chí không thống nhất).
 - Chưa có điểm theo dõi cho các tuyến ngoài 6 điểm theo dõi (`Qua Trần Khát Chân`).
 - Chưa có thử nghiệm người dùng thực tế ngoài đường bằng điện thoại di động.
+
+## 5. Cập nhật Khối A & Khối B (nền `972142a`, tag `v1-baseline-972142a`)
+
+### 5.1. Khối A — Thực nghiệm `study-v2` (Gate G1: PASS · F3 Gate 0: FAIL)
+
+Mọi kết quả mới ghi riêng vào `docs/study-v2/` theo [PROTOCOL.md](study-v2/PROTOCOL.md); giữ nguyên `results/`, `docs/study/`, `static/study.json`, `DESTINATIONS[0..1]` và các CSV gốc.
+
+- **Đối soát `56/60` dòng mưa (`data/mua_do_duoc.csv`):** Từ `Mưa Ngập Hai Bà Trưng.docx`, giữ 56 dòng và loại 4 dòng: `2024-09-16` (`>100`, thiếu giá trị vô hướng), `2026-07-25` (`30-60`, khoảng giá trị), `2025-09-29..30` (`407`, nghi nhầm đơn vị `mm/giờ`), và `2025-08-26 06:30` (`315,4 mm`, mốc trung gian thay bằng `420 mm` lúc `10:00`).
+- **Hành lang đối chứng Destination 2 (`Ngô Quyền`, `data/osrm_control.json`):** Sửa `sources.py::routes()` cộng nối `annotation['duration']` qua toàn bộ `legs`. Hai nhánh cùng `5,81 phút` (`348,9 s`): qua Vùng 3 Bà Triệu – Nguyễn Du (`eta=3`, `0,0 m`) và qua Vùng 4 Hàng Chuối (`eta=4`, `0,5 m`). **Lưu ý hạn chế ETA (Gate G1):** tổng `annotation['duration']` thấp hơn `leg.duration` (leg 1 qua Bà Triệu dài `214,4 s` → làm tròn 4 phút thay vì 3 phút theo annotation).
+- **RQ3 trên Dest 2 (holdout `seed 100..109`, 254.951 lượt, 233.165 lượt ghép cặp, `λ=20`):**
+  - **A (Nhanh nhất):** gặp ngập `2,35%`, bỏ qua `0%`, cùng lượt `0,0257%` (`60/233.165`).
+  - **B (Tránh ngập hiện tại):** gặp ngập `0,14%`, bỏ qua `3,25%`, cùng lượt `0,0257%` (`60/233.165`).
+  - **C (`choose()`):** gặp ngập `0,16%`, bỏ qua `3,88%`, cùng lượt `0,0365%` (`85/233.165`).
+  - **D (Tôn trọng cờ `high`):** gặp ngập `0,0365%`, bỏ qua `8,55%`, cùng lượt `0,0365%` (`85/233.165`).
+  - **Kết quả âm:** C và D có tỷ lệ gặp ngập **cao hơn** A/B trên cùng lượt ghép cặp (`85` so với `60` trên `233.165` lượt). **Lưu ý `λ` (Gate G1):** kết quả giống nhau ở `λ ∈ {5, 10, 20, 30, 60}` là đặc tính toán học vì hai nhánh đều `5,81 phút` (`5,81 + λ·P` giữ nguyên thứ tự với mọi `λ > 0`) — **không** gọi đây là "bền vững theo λ".
+- **F3 Gate 0 (chọn giờ xuất phát) — ❌ FAIL:** Trên holdout chính thức (`H=15`, gộp Dest 0–2 và 6 kịch bản, `676.751` lượt hợp lệ ghép cặp): chọn chờ `W > 0` chỉ `346` lượt (`0,0511%` < ngưỡng `5%`), `expected_win=346`, `actual_sim_win=1`, `actual_sim_loss=32`, `recheck_while_flooded=45.465`. Tỷ lệ gặp ngập khi đi ngay `0,4189%` so với phương án chọn `0,4235%` (mức giảm `−0,00452` điểm %, CI 95% `[−0,00673; −0,00238]`). Dừng F3 ở nghiên cứu ngoại tuyến, **không dựng API/UI F3**.
+- **Sai số ngoại suy `I5` (holdout, mm):** `h=5p` MAE `0,574` / Bias `+0,002` / RMSE `1,838`; `h=10p` `1,408` / `+0,086` / `4,146`; `h=15p` `2,313` / `+0,310` / `6,456`; `h=30p` (`experimental`) `4,798` / `+1,569` / `12,723`. **Lưu ý (Gate G1):** Kịch bản 1, 2, 3, 5 trùng số do dùng chung chuỗi mưa (không phải 4 bằng chứng độc lập).
+- **Trung thực phương tiện (G3):** `static/hanoi.js` ghi rõ mốc `10 cm` là quy ước mô phỏng (không phải ngưỡng an toàn cho xe máy/ô tô); `static/index.html` ghi `"Mở Google Maps (xe máy, tuyến có thể khác)"`.
+
+### 5.2. Khối B — Phòng thử `QUORUM=2`, SQLite 4 bảng & `/admin` cục bộ (Gate G2: PASS)
+
+- **Phòng thử `QUORUM=2` (`/api/rooms*`, UI `#roomPanel`):** Chỉ bật khi `NGAPMAP_ENABLE_REPORTS=1` (tắt trả `403`, giao diện ẩn hoàn toàn ở `Hiện tại` và bản công khai). Mã mời 128-bit chỉ gửi qua POST body (tuyệt đối không qua URL), cookie `HttpOnly; SameSite=Lax`, tối đa 50 phòng / 10 thành viên, TTL 60 phút, trường định tính `water_level` (`duoi_mat_ca`, `den_mat_ca`, `tren_mat_ca`, `chua_ro` — không quy đổi cm). Server tự tính mã thiết bị từ token thành viên để ngăn giả mạo phiếu.
+- **SQLite 4 bảng (`PRAGMA foreign_keys=ON`, `PRAGMA user_version=1`):** `session_reports` (UPSERT giữ `id`, cột `review_status`), `config_versions` (partial unique index 1 bản `active=1`), `forecast_logs` (F7 bất biến bằng 2 triggers `BEFORE UPDATE`/`BEFORE DELETE`, trần 10.000 dòng, chỉ ghi qua `POST /api/forecasts/issue`), `admin_audit_logs` (FK tới `session_reports` và `config_versions`). `/api/health` giữ tuyệt đối chỉ đọc (`?mode=ro`).
+- **`/admin` & `/api/admin/*` (F6–F7 cục bộ):** Thiếu hoặc sai định dạng `NGAPMAP_ADMIN_PASSWORD_HASH` → HTTP `404` trên toàn bộ route quản trị và `POST /api/forecasts/issue`. Xác thực `hashlib.scrypt` + `hmac.compare_digest`, khóa tạm `429` sau 5 lần sai (15 phút), cookie `HttpOnly; SameSite=Strict`, CSRF header + kiểm tra `Origin`, che `deviceMasked`, chống CSV formula injection, CSP nghiêm ngặt (`default-src 'self'`, chỉ dùng `textContent`). Render Free giữ `NGAPMAP_ENABLE_REPORTS="0"` và không đặt hash admin.
+- **Lưu ý bảo mật Gate G2 (không có lỗi chặn):**
+  - **N1:** Khi phòng hết hạn hoặc server khởi động lại, `session` cũ được xử lý như phiên solo và chấp nhận `device` tùy ý do client gửi (nên chưa dùng làm cơ chế chống giả mạo trên bản công khai).
+  - **N2:** Cập nhật phiếu qua UPSERT giữ nguyên `id` nhưng hiện giữ nguyên `review_status` cũ.
+  - **N3:** `QUORUM=2` luôn diễn đạt là `"2 mã thiết bị trong phòng thử"`, không khẳng định `"2 người khác nhau"`.
+  - Nút xuất CSV/JSON trên `/admin` giới hạn 100 bản ghi mới nhất; `/static/admin.html` công khai nhưng không chứa dữ liệu/API; khi triển khai `/admin` sau proxy HTTPS cần bật proxy headers để `Origin` và cookie `Secure` hoạt động đúng; hash mặc định `scrypt n=16384, r=8, p=1` (có thể nâng `p=5` khi vận hành thật).
+
+### 5.3. Kết quả kiểm thử sau Khối A & Khối B
+
+- **Backend:** `pytest -q` → **119 passed, 1 warning** (`6,87s`, gồm `test_departures.py`, `test_rooms.py`, `test_database.py`, `test_admin.py` và toàn bộ test nền).
+- **Playwright (3 cấu hình server tạm):** **15/16 lượt đạt** (`mobile_upgrade.cjs` 13/13, `layout.cjs`, `contrast.cjs`, `route.cjs`, `hanoi.cjs`, `history.cjs`, `story.cjs`, `study.cjs`, `offline.cjs`, `rooms.cjs` 2 lượt enabled 2 context & disabled, `admin.cjs` 2 lượt enabled & disabled `404`, `session.cjs`, `clock.cjs`). Riêng **`work/check.cjs` thất bại** (script v1 cũ kỳ vọng trang `/` mở thẳng chế độ mô phỏng); `tiles.cjs` và `keyboard.cjs` chưa chạy lại ở lượt kiểm thử này.
